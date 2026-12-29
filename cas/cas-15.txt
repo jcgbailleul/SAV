@@ -1,0 +1,13 @@
+De : olivier.marchand@example.com
+Date : 27/12/2026 19:12
+Objet : Impossible de connecter ma PR-402 au Wi-Fi (#2026-1208)
+
+Bonjour,
+
+J'ai bien reçu ma station météo PR-402 hier (commande #2026-1208). Elle s'allume parfaitement mais je n'arrive pas à la relier à ma box internet (réseau 5 GHz) et l'affichage reste en degrés Fahrenheit.
+Je n'ai pas trouvé la manipulation dans le feuillet rapide.
+
+Pouvez-vous m'expliquer comment configurer le Wi-Fi et passer l'affichage en degrés Celsius ?
+
+Merci beaucoup,
+Olivier Marchand

@@ -1,0 +1,13 @@
+De : bernard.faure@example.com
+Date : 28/12/2026 13:20
+Objet : Station météo PR-402 en panne - Commande #2024-0312
+
+Bonjour,
+
+Ma station météo connectée PR-402 (commande #2024-0312) ne capte plus du tout la sonde extérieure et redémarre en boucle depuis ce week-end.
+Je suis un peu embêté car elle marchait très bien jusque-là.
+
+Pouvez-vous la prendre en charge en SAV ou me la remplacer ?
+
+Cordialement,
+Bernard Faure
