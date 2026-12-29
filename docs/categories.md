@@ -107,6 +107,13 @@ L’agent ne doit jamais deviner une donnée absente ni inventer une référence
 
 ### Cas 4 — Le message mélange plusieurs sujets (règle de priorité)
 
+Si un même e-mail aborde deux sujets distincts, l’agent applique l’ordre de priorité suivant pour la catégorie principale et mentionne le sujet secondaire en note d’analyse :
+
+1. `SAV_PANNE` ou `LIVRAISON` (impact opérationnel / matériel immédiat)
+2. `RETRACTATION` (contrainte de délai légal)
+3. `RECLAMATION` (relance / litige)
+4. `DEMANDE_INFO` (question annexe)
+
 ## Détail du flux SAV / logistique (suggestion assistée)
 
 La mention **« Déclenche potentiellement un flux SAV / logistique »** dans le tableau récapitulatif signifie uniquement que la catégorie peut donner lieu à une **proposition de demande logistique**, jamais à un envoi automatique.
@@ -143,11 +150,8 @@ Lorsqu’une demande logistique est suggérée, l’agent complète automatiquem
 
 ### Cas où la suggestion logistique est bloquée par défaut
 
-Même sur une catégorie éligible (`SAV_PANNE`, `RETRACTATION`, `LIVRAISON`), l’agent **ne prépare pas** de suggestion d’expédition si l’une des conditions suivantes est détect
+Même sur une catégorie éligible (`SAV_PANNE`, `RETRACTATION`, `LIVRAISON`), l’agent **ne prépare pas** de suggestion d’expédition si l’une des conditions suivantes est détectée :
 
-Si un même e-mail aborde deux sujets distincts, l’agent applique l’ordre de priorité suivant pour la catégorie principale et mentionne le sujet secondaire en note d’analyse :
-
-1. `SAV_PANNE` ou `LIVRAISON` (impact opérationnel / matériel immédiat)
-2. `RETRACTATION` (contrainte de délai légal)
-3. `RECLAMATION` (relance / litige)
-4. `DEMANDE_INFO` (question annexe)
+- une information indispensable manque (`infos_manquantes = true`, ex. numéro de commande ou adresse introuvable) ;
+- la référence produit citée n’existe pas dans le référentiel (`reference_introuvable = true`) ;
+- la demande sort du cadre de la politique de retour ou de garantie (ex. délai de rétractation dépassé, hors garantie) : l’utilisateur en est informé et garde la main s’il décide d’une exception commerciale.
