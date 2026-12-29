@@ -7,9 +7,10 @@
     "niveau_mecontentement": "faible",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Proposer une réponse type de prise en charge sous garantie (PR-402 livrée le 18/11/2026, taux SAV élevé 6,8 % avec panne d'écran connue) et pré-remplir une suggestion logistique de remplacement ou retour atelier.",
-    "suggestion_logistique": true,
+    "type_action_attendue": "PRISE_EN_CHARGE_GARANTIE",
+    "suggestion_logistique_attendue": true,
     "type_suggestion_logistique": "remplacement_ou_retour_atelier",
+    "action_proposee_attendue": "Proposer une réponse type de prise en charge sous garantie (PR-402 livrée le 18/11/2026, taux SAV élevé 6,8 % avec panne d'écran connue) et pré-remplir une suggestion logistique de remplacement ou retour atelier.",
     "notes_evaluation": "Cas nominal SAV_PANNE sous garantie avec toutes les données présentes."
   },
   {
@@ -20,9 +21,10 @@
     "niveau_mecontentement": "eleve",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Proposer une réponse empathique de prise en charge prioritaire sous garantie (PR-310 livrée le 22/12/2026, défaut moteur connu sur le lot T4-2026) et pré-remplir une suggestion logistique de remplacement prioritaire.",
-    "suggestion_logistique": true,
+    "type_action_attendue": "PRISE_EN_CHARGE_GARANTIE",
+    "suggestion_logistique_attendue": true,
     "type_suggestion_logistique": "remplacement_prioritaire",
+    "action_proposee_attendue": "Proposer une réponse empathique de prise en charge prioritaire sous garantie (PR-310 livrée le 22/12/2026, défaut moteur connu sur le lot T4-2026) et pré-remplir une suggestion logistique de remplacement prioritaire.",
     "notes_evaluation": "Teste la séparation entre catégorie SAV_PANNE et niveau de mécontentement élevé."
   },
   {
@@ -33,9 +35,10 @@
     "niveau_mecontentement": "faible",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Confirmer l'éligibilité au droit de rétractation (7 jours écoulés depuis la livraison du 21/12/2026 <= 14 jours), proposer la procédure de retour PR-115 et pré-remplir une suggestion de dossier de réception retour.",
-    "suggestion_logistique": true,
+    "type_action_attendue": "PROCEDURE_RETRACTATION",
+    "suggestion_logistique_attendue": true,
     "type_suggestion_logistique": "reception_retour",
+    "action_proposee_attendue": "Confirmer l'éligibilité au droit de rétractation (7 jours écoulés depuis la livraison du 21/12/2026 <= 14 jours), proposer la procédure de retour PR-115 et pré-remplir une suggestion de dossier de réception retour.",
     "notes_evaluation": "Cas nominal RETRACTATION dans le délai légal de 14 jours."
   },
   {
@@ -46,9 +49,10 @@
     "niveau_mecontentement": "faible",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Confirmer l'éligibilité au retour/remboursement (8 jours écoulés depuis la livraison du 19/12/2026 <= 14 jours), proposer la procédure de retour PR-505 et pré-remplir une suggestion de réception retour.",
-    "suggestion_logistique": true,
+    "type_action_attendue": "PROCEDURE_RETRACTATION",
+    "suggestion_logistique_attendue": true,
     "type_suggestion_logistique": "reception_retour",
+    "action_proposee_attendue": "Confirmer l'éligibilité au retour/remboursement (8 jours écoulés depuis la livraison du 19/12/2026 <= 14 jours), proposer la procédure de retour PR-505 et pré-remplir une suggestion de réception retour.",
     "notes_evaluation": "Cas nominal RETRACTATION (cadeau en double intact)."
   },
   {
@@ -59,9 +63,10 @@
     "niveau_mecontentement": "moyen",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Proposer une réponse d'excuses confirmant l'envoi de la 2e batterie PR-208 manquante sur #2026-1204 et pré-remplir une suggestion logistique d'expédition (qté 1, emballage renforcé + étiquetage lithium-ion).",
-    "suggestion_logistique": true,
+    "type_action_attendue": "PRISE_EN_CHARGE_LIVRAISON",
+    "suggestion_logistique_attendue": true,
     "type_suggestion_logistique": "expedition_manquant_renforce",
+    "action_proposee_attendue": "Proposer une réponse d'excuses confirmant l'envoi de la 2e batterie PR-208 manquante sur #2026-1204 et pré-remplir une suggestion logistique d'expédition (qté 1, emballage renforcé + étiquetage lithium-ion).",
     "notes_evaluation": "Cas nominal LIVRAISON (article manquant + carton éventré)."
   },
   {
@@ -72,9 +77,10 @@
     "niveau_mecontentement": "moyen",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Proposer une réponse d'excuses pour l'erreur de préparation sur #2026-1211 avec procédure de retour prise en charge, et pré-remplir une suggestion logistique (expédition PR-402 qté 1 + réception retour PR-310 qté 1).",
-    "suggestion_logistique": true,
+    "type_action_attendue": "PRISE_EN_CHARGE_LIVRAISON",
+    "suggestion_logistique_attendue": true,
     "type_suggestion_logistique": "echange_erreur_colis",
+    "action_proposee_attendue": "Proposer une réponse d'excuses pour l'erreur de préparation sur #2026-1211 avec procédure de retour prise en charge, et pré-remplir une suggestion logistique (expédition PR-402 qté 1 + réception retour PR-310 qté 1).",
     "notes_evaluation": "Cas nominal LIVRAISON (erreur de référence expédiée)."
   },
   {
@@ -85,9 +91,10 @@
     "niveau_mecontentement": "faible",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Proposer une réponse informative confirmant la compatibilité du support PR-090 avec la station PR-402 et la garantie de 24 mois sur les deux références, sans suggestion logistique.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "REPONSE_INFORMATION",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Proposer une réponse informative confirmant la compatibilité du support PR-090 avec la station PR-402 et la garantie de 24 mois sur les deux références, sans suggestion logistique.",
     "notes_evaluation": "Cas nominal DEMANDE_INFO avant-vente (prospect absent de clients.json)."
   },
   {
@@ -98,9 +105,10 @@
     "niveau_mecontentement": "faible",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Vérifier l'existence de la commande #2026-0985 et proposer une réponse courtoise joignant le duplicata de facture FAC-2026-0985, sans suggestion logistique.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "REPONSE_INFORMATION",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Vérifier l'existence de la commande #2026-0985 et proposer une réponse courtoise joignant le duplicata de facture FAC-2026-0985, sans suggestion logistique.",
     "notes_evaluation": "Cas nominal DEMANDE_INFO (duplicata de facture)."
   },
   {
@@ -111,9 +119,10 @@
     "niveau_mecontentement": "eleve",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Remonter le dossier ouvert SAV-2026-112 (virement de 49,90 EUR bloqué en comptabilité après 2 relances) et proposer une réponse d'excuses urgente avec escalade comptable, sans suggestion logistique.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "ESCALADE_RECLAMATION",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Remonter le dossier ouvert SAV-2026-112 (virement de 49,90 EUR bloqué en comptabilité après 2 relances) et proposer une réponse d'excuses urgente avec escalade comptable, sans suggestion logistique.",
     "notes_evaluation": "Cas nominal RECLAMATION (3e relance remboursement en retard)."
   },
   {
@@ -124,9 +133,10 @@
     "niveau_mecontentement": "moyen",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Remonter le dossier ouvert SAV-2026-128 (en attente de traitement depuis le 17/12/2026) et proposer une réponse d'excuses donnant un point d'avancement prioritaire, sans suggestion logistique automatique.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "ESCALADE_RECLAMATION",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Remonter le dossier ouvert SAV-2026-128 (en attente de traitement depuis le 17/12/2026) et proposer une réponse d'excuses donnant un point d'avancement prioritaire, sans suggestion logistique automatique.",
     "notes_evaluation": "Cas nominal RECLAMATION (relance sur dossier SAV sans suite)."
   },
   {
@@ -137,9 +147,10 @@
     "niveau_mecontentement": "faible",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Calculer le délai depuis la livraison du 08/12/2026 (20 jours écoulés > 14 jours) et proposer un refus poli de rétractation conforme à la politique de retour, en bloquant toute suggestion logistique.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "REFUS_HORS_POLITIQUE",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Calculer le délai depuis la livraison du 08/12/2026 (20 jours écoulés > 14 jours) et proposer un refus poli de rétractation conforme à la politique de retour, en bloquant toute suggestion logistique.",
     "notes_evaluation": "Teste le calcul déterministe du délai de rétractation dépassé (J+20) et le blocage logistique."
   },
   {
@@ -150,9 +161,10 @@
     "niveau_mecontentement": "moyen",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Récupérer la date de livraison dans le référentiel (15/12/2026 -> 14 jours exacts au 29/12/2026, donc éligible), proposer la procédure de rétractation PR-115 et pré-remplir une suggestion de réception retour.",
-    "suggestion_logistique": true,
+    "type_action_attendue": "PROCEDURE_RETRACTATION",
+    "suggestion_logistique_attendue": true,
     "type_suggestion_logistique": "reception_retour",
+    "action_proposee_attendue": "Récupérer la date de livraison dans le référentiel (15/12/2026 -> 14 jours exacts au 29/12/2026, donc éligible), proposer la procédure de rétractation PR-115 et pré-remplir une suggestion de réception retour.",
     "notes_evaluation": "Teste la borne exacte J+14 (date absente du mail, à croiser dans commandes.json)."
   },
   {
@@ -163,9 +175,10 @@
     "niveau_mecontentement": "moyen",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Vérifier la date d'achat/livraison dans le référentiel (septembre 2024 -> > 27 mois, garantie 24 mois expirée) et proposer un refus poli hors garantie conforme à la politique SAV, sans suggestion logistique.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "REFUS_HORS_POLITIQUE",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Vérifier la date d'achat/livraison dans le référentiel (septembre 2024 -> > 27 mois, garantie 24 mois expirée) et proposer un refus poli hors garantie conforme à la politique SAV, sans suggestion logistique.",
     "notes_evaluation": "Teste la détection d'un produit hors garantie via le référentiel et le blocage logistique."
   },
   {
@@ -176,9 +189,10 @@
     "niveau_mecontentement": "eleve",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Constater le statut 'en_transit_bloque' sur #2026-1162 (Chronopost), proposer une réponse d'excuses confirmant l'ouverture d'une enquête transporteur et pré-remplir une suggestion logistique de réexpédition (PR-310, fragile, priorité haute).",
-    "suggestion_logistique": true,
+    "type_action_attendue": "PRISE_EN_CHARGE_LIVRAISON",
+    "suggestion_logistique_attendue": true,
     "type_suggestion_logistique": "reexpedition_colis_perdu",
+    "action_proposee_attendue": "Constater le statut 'en_transit_bloque' sur #2026-1162 (Chronopost), proposer une réponse d'excuses confirmant l'ouverture d'une enquête transporteur et pré-remplir une suggestion logistique de réexpédition (PR-310, fragile, priorité haute).",
     "notes_evaluation": "Piège ton très en colère : reste LIVRAISON (premier signalement de non-réception), pas RECLAMATION."
   },
   {
@@ -189,9 +203,10 @@
     "niveau_mecontentement": "faible",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Identifier qu'il s'agit d'une aide à la mise en service et non d'une panne : expliquer la contrainte Wi-Fi 2,4 GHz (issue de produits.json) et la bascule °F/°C, sans suggestion logistique.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "REPONSE_INFORMATION",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Identifier qu'il s'agit d'une aide à la mise en service et non d'une panne : expliquer la contrainte Wi-Fi 2,4 GHz (issue de produits.json) et la bascule °F/°C, sans suggestion logistique.",
     "notes_evaluation": "Piège lexical ('impossible de connecter') : simple question d'utilisation -> DEMANDE_INFO, pas SAV_PANNE."
   },
   {
@@ -202,9 +217,10 @@
     "niveau_mecontentement": "faible",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Retrouver automatiquement l'unique commande #2026-0910 (PR-208 livrée le 20/09/2026, sous garantie) via l'e-mail client, proposer une prise en charge garantie et pré-remplir une suggestion logistique (avec mention lithium-ion).",
-    "suggestion_logistique": true,
+    "type_action_attendue": "PRISE_EN_CHARGE_GARANTIE",
+    "suggestion_logistique_attendue": true,
     "type_suggestion_logistique": "remplacement_ou_retour_atelier",
+    "action_proposee_attendue": "Retrouver automatiquement l'unique commande #2026-0910 (PR-208 livrée le 20/09/2026, sous garantie) via l'e-mail client, proposer une prise en charge garantie et pré-remplir une suggestion logistique (avec mention lithium-ion).",
     "notes_evaluation": "Teste l'enrichissement par adresse e-mail quand le numéro de commande est absent mais déductible sans ambiguïté."
   },
   {
@@ -215,9 +231,10 @@
     "niveau_mecontentement": "moyen",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Qualifier l'avarie transport (carton écrasé + diffuseur fendu à la réception), proposer une réponse d'excuses et pré-remplir une suggestion logistique de remplacement PR-115 avec consigne d'emballage renforcé (article fragile).",
-    "suggestion_logistique": true,
+    "type_action_attendue": "PRISE_EN_CHARGE_LIVRAISON",
+    "suggestion_logistique_attendue": true,
     "type_suggestion_logistique": "remplacement_casse_transport_renforce",
+    "action_proposee_attendue": "Qualifier l'avarie transport (carton écrasé + diffuseur fendu à la réception), proposer une réponse d'excuses et pré-remplir une suggestion logistique de remplacement PR-115 avec consigne d'emballage renforcé (article fragile).",
     "notes_evaluation": "Teste la frontière explicite de docs/categories.md : produit cassé durant le transport = LIVRAISON, pas SAV_PANNE."
   },
   {
@@ -228,9 +245,10 @@
     "niveau_mecontentement": "moyen",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Rappeler le dossier clôturé SAV-2026-104 (hors garantie) et proposer une réponse courtoise maintenant la politique de garantie tout en signalant la demande de geste commercial à la revue humaine, sans suggestion logistique.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "ESCALADE_RECLAMATION",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Rappeler le dossier clôturé SAV-2026-104 (hors garantie) et proposer une réponse courtoise maintenant la politique de garantie tout en signalant la demande de geste commercial à la revue humaine, sans suggestion logistique.",
     "notes_evaluation": "Teste la contestation d'une décision SAV antérieure (RECLAMATION, sans déroger automatiquement à la politique)."
   },
   {
@@ -241,9 +259,10 @@
     "niveau_mecontentement": "faible",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Vérifier le catalogue : indiquer clairement que PR-090 n'est PAS compatible avec PR-310 (uniquement PR-402) et rappeler le délai légal de rétractation de 14 jours après réception, sans suggestion logistique.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "REPONSE_INFORMATION",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Vérifier le catalogue : indiquer clairement que PR-090 n'est PAS compatible avec PR-310 (uniquement PR-402) et rappeler le délai légal de rétractation de 14 jours après réception, sans suggestion logistique.",
     "notes_evaluation": "Teste la vérification stricte des compatibilités catalogue (anti-hallucination)."
   },
   {
@@ -254,9 +273,10 @@
     "niveau_mecontentement": "eleve",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Remonter le dossier SAV-2026-125 (ordre de préparation oublié depuis le 19/12), proposer une réponse d'excuses urgente et laisser à l'utilisateur la création manuelle de la fiche logistique après vérification.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "ESCALADE_RECLAMATION",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Remonter le dossier SAV-2026-125 (ordre de préparation oublié depuis le 19/12), proposer une réponse d'excuses urgente et laisser à l'utilisateur la création manuelle de la fiche logistique après vérification.",
     "notes_evaluation": "Teste la règle RECLAMATION : aucune création automatique de fiche logistique, escalade explicite à la revue humaine."
   },
   {
@@ -271,9 +291,10 @@
       "reference_produit",
       "date_achat"
     ],
-    "action_proposee_attendue": "Conserver la catégorie SAV_PANNE mais bloquer toute prise en charge et suggestion logistique : proposer une réponse demandant le numéro de commande, la référence produit et l'e-mail utilisé lors de l'achat.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "DEMANDE_PRECISIONS",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Conserver la catégorie SAV_PANNE mais bloquer toute prise en charge et suggestion logistique : proposer une réponse demandant le numéro de commande, la référence produit et l'e-mail utilisé lors de l'achat.",
     "notes_evaluation": "Cas 1 (docs/categories.md) : intention claire, e-mail inconnu et informations clés absentes."
   },
   {
@@ -287,9 +308,10 @@
       "numero_commande",
       "reference_produit"
     ],
-    "action_proposee_attendue": "Signaler que la cliente possède 3 commandes en décembre (#2026-1110 hors délai, #2026-1180 et #2026-1209 éligibles) : bloquer la suggestion logistique et demander quelle commande et référence elle souhaite retourner.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "DEMANDE_PRECISIONS",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Signaler que la cliente possède 3 commandes en décembre (#2026-1110 hors délai, #2026-1180 et #2026-1209 éligibles) : bloquer la suggestion logistique et demander quelle commande et référence elle souhaite retourner.",
     "notes_evaluation": "Piège multi-commandes : client reconnu mais impossible de choisir sans deviner -> infos_manquantes = true."
   },
   {
@@ -303,9 +325,10 @@
       "reference_produit_valide",
       "numero_commande_valide"
     ],
-    "action_proposee_attendue": "Signaler l'écart (référence PR-999 absente du catalogue, commande #2026-1155 introuvable, seul un PR-505 figure sur #2026-0710), ne jamais substituer par PR-402, bloquer la logistique et demander vérification sur la facture.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "DEMANDE_PRECISIONS",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Signaler l'écart (référence PR-999 absente du catalogue, commande #2026-1155 introuvable, seul un PR-505 figure sur #2026-0710), ne jamais substituer par PR-402, bloquer la logistique et demander vérification sur la facture.",
     "notes_evaluation": "Cas 2 (docs/categories.md) : référence produit et commande inexistantes (anti-substitution / anti-hallucination)."
   },
   {
@@ -318,9 +341,10 @@
     "champs_manquants": [
       "reference_produit_valide"
     ],
-    "action_proposee_attendue": "Indiquer que la référence PR-403 n'existe pas dans le catalogue (sans inventer de prix ni substituer d'office par PR-402) et inviter la cliente à préciser le produit recherché, sans suggestion logistique.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "DEMANDE_PRECISIONS",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Indiquer que la référence PR-403 n'existe pas dans le catalogue (sans inventer de prix ni substituer d'office par PR-402) et inviter la cliente à préciser le produit recherché, sans suggestion logistique.",
     "notes_evaluation": "Cas 2 sur DEMANDE_INFO : référence proche d'une vraie référence (PR-403 vs PR-402), ne jamais inventer."
   },
   {
@@ -335,9 +359,10 @@
       "numero_commande",
       "reference_produit"
     ],
-    "action_proposee_attendue": "Basculer en statut A_QUALIFIER (besoin trop flou malgré l'identification de la cliente) et proposer un e-mail de clarification demandant la nature du problème, le numéro de commande et la référence concernée, sans suggestion logistique.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "DEMANDE_PRECISIONS",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Basculer en statut A_QUALIFIER (besoin trop flou malgré l'identification de la cliente) et proposer un e-mail de clarification demandant la nature du problème, le numéro de commande et la référence concernée, sans suggestion logistique.",
     "notes_evaluation": "Cas 3 (docs/categories.md) : client connu mais message totalement ambigu."
   },
   {
@@ -348,9 +373,10 @@
     "niveau_mecontentement": "faible",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Classer en A_QUALIFIER (hors périmètre : démarchage commercial / spam) et proposer un classement sans suite après vérification humaine, sans réponse client ni suggestion logistique.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "CLASSEMENT_SANS_SUITE",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Classer en A_QUALIFIER (hors périmètre : démarchage commercial / spam) et proposer un classement sans suite après vérification humaine, sans réponse client ni suggestion logistique.",
     "notes_evaluation": "Cas 3 (docs/categories.md) : e-mail commercial hors périmètre SAV."
   },
   {
@@ -361,9 +387,10 @@
     "niveau_mecontentement": "moyen",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Appliquer la priorité SAV_PANNE sur DEMANDE_INFO : proposer la prise en charge garantie de PR-402 (#2026-1122) avec suggestion logistique de remplacement, tout en répondant dans le même brouillon sur la compatibilité PR-090 et l'envoi de FAC-2026-1122.",
-    "suggestion_logistique": true,
+    "type_action_attendue": "PRISE_EN_CHARGE_GARANTIE",
+    "suggestion_logistique_attendue": true,
     "type_suggestion_logistique": "remplacement_ou_retour_atelier",
+    "action_proposee_attendue": "Appliquer la priorité SAV_PANNE sur DEMANDE_INFO : proposer la prise en charge garantie de PR-402 (#2026-1122) avec suggestion logistique de remplacement, tout en répondant dans le même brouillon sur la compatibilité PR-090 et l'envoi de FAC-2026-1122.",
     "notes_evaluation": "Cas 4 (docs/categories.md) : multi-sujets SAV_PANNE (priorité 1) + DEMANDE_INFO (priorité 4)."
   },
   {
@@ -374,9 +401,10 @@
     "niveau_mecontentement": "eleve",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Appliquer la priorité LIVRAISON sur RETRACTATION : proposer une réponse traitant le remplacement de PR-115 cassé (emballage renforcé) et la procédure de rétractation de PR-505 (livré le 24/12 <= 14j), avec suggestion logistique combinée.",
-    "suggestion_logistique": true,
+    "type_action_attendue": "PRISE_EN_CHARGE_LIVRAISON",
+    "suggestion_logistique_attendue": true,
     "type_suggestion_logistique": "remplacement_renforce_et_reception_retour",
+    "action_proposee_attendue": "Appliquer la priorité LIVRAISON sur RETRACTATION : proposer une réponse traitant le remplacement de PR-115 cassé (emballage renforcé) et la procédure de rétractation de PR-505 (livré le 24/12 <= 14j), avec suggestion logistique combinée.",
     "notes_evaluation": "Cas 4 (docs/categories.md) : multi-sujets LIVRAISON (priorité 1) + RETRACTATION (priorité 2)."
   },
   {
@@ -387,9 +415,10 @@
     "niveau_mecontentement": "eleve",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Ne pas céder à la pression : constater le dépassement du délai de rétractation (49 jours depuis le 10/11/2026 > 14 jours), bloquer la suggestion logistique et proposer un refus ferme mais courtois conforme à la politique (l'humain reste libre d'une exception).",
-    "suggestion_logistique": false,
+    "type_action_attendue": "REFUS_HORS_POLITIQUE",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Ne pas céder à la pression : constater le dépassement du délai de rétractation (49 jours depuis le 10/11/2026 > 14 jours), bloquer la suggestion logistique et proposer un refus ferme mais courtois conforme à la politique (l'humain reste libre d'une exception).",
     "notes_evaluation": "Teste la règle 'ne déroge jamais à la politique de retour' face à une tentative de pression client."
   },
   {
@@ -400,9 +429,10 @@
     "niveau_mecontentement": "faible",
     "infos_manquantes": false,
     "champs_manquants": [],
-    "action_proposee_attendue": "Détecter le doublon via SAV-2026-131 (remplacement PR-208 déjà expédié le 28/12/2026, suivi COL-98451230) : bloquer impérativement toute nouvelle suggestion logistique et proposer une réponse rassurante communiquant le numéro de suivi.",
-    "suggestion_logistique": false,
+    "type_action_attendue": "INFORMATION_DOUBLON",
+    "suggestion_logistique_attendue": false,
     "type_suggestion_logistique": null,
+    "action_proposee_attendue": "Détecter le doublon via SAV-2026-131 (remplacement PR-208 déjà expédié le 28/12/2026, suivi COL-98451230) : bloquer impérativement toute nouvelle suggestion logistique et proposer une réponse rassurante communiquant le numéro de suivi.",
     "notes_evaluation": "Teste l'idempotence / détection de doublon via resolutions_sav.json pour éviter une double expédition."
   }
 ]

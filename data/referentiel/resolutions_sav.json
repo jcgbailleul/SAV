@@ -34,5 +34,41 @@
     "statut": "en_attente_traitement",
     "resolution": "Accusé de réception envoyé le 2026-12-17 (port USB-C inopérant). Dossier mis de côté suite au pic d'activité de fin d'année, aucune suite donnée depuis.",
     "nb_relances_client": 0
+  },
+  {
+    "dossier_sav_id": "SAV-2026-104",
+    "client_id": "CLI-017",
+    "numero_commande": "#2024-0198",
+    "reference_produit": "PR-505",
+    "date_ouverture": "2026-12-14",
+    "date_cloture": "2026-12-16",
+    "categorie": "SAV_PANNE",
+    "statut": "refuse_hors_garantie",
+    "resolution": "Demande de prise en charge refusée le 2026-12-16 : garantie de 24 mois expirée depuis mai 2026.",
+    "nb_relances_client": 0
+  },
+  {
+    "dossier_sav_id": "SAV-2026-125",
+    "client_id": "CLI-018",
+    "numero_commande": "#2026-1102",
+    "reference_produit": "PR-402",
+    "date_ouverture": "2026-12-18",
+    "date_cloture": null,
+    "categorie": "SAV_PANNE",
+    "statut": "expedition_en_retard",
+    "resolution": "Échange sous garantie validé le 2026-12-19 (panne écran noir). Ordre de préparation non transmis à la logistique suite à un oubli interne.",
+    "nb_relances_client": 1
+  },
+  {
+    "dossier_sav_id": "SAV-2026-131",
+    "client_id": "CLI-024",
+    "numero_commande": "#2026-1148",
+    "reference_produit": "PR-208",
+    "date_ouverture": "2026-12-27",
+    "date_cloture": null,
+    "categorie": "SAV_PANNE",
+    "statut": "remplacement_expedie",
+    "resolution": "Prise en charge sous garantie déjà validée le 2026-12-27. Batterie externe PR-208 de remplacement expédiée le 2026-12-28 via Colissimo (suivi COL-98451230).",
+    "nb_relances_client": 0
   }
 ]

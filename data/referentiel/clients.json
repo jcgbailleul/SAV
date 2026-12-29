@@ -115,5 +115,200 @@
       "pays": "France"
     },
     "date_inscription": "2026-05-19"
+  },
+  {
+    "client_id": "CLI-010",
+    "nom": "Roussel",
+    "prenom": "Marc-Antoine",
+    "email": "ma.roussel@example.com",
+    "adresse_livraison": {
+      "ligne1": "9 rue des Acacias",
+      "code_postal": "76000",
+      "ville": "Rouen",
+      "pays": "France"
+    },
+    "date_inscription": "2026-11-30"
+  },
+  {
+    "client_id": "CLI-011",
+    "nom": "Garnier",
+    "prenom": "Hélène",
+    "email": "helene.garnier@example.com",
+    "adresse_livraison": {
+      "ligne1": "31 rue de la République",
+      "code_postal": "38000",
+      "ville": "Grenoble",
+      "pays": "France"
+    },
+    "date_inscription": "2026-04-12"
+  },
+  {
+    "client_id": "CLI-012",
+    "nom": "Faure",
+    "prenom": "Bernard",
+    "email": "bernard.faure@example.com",
+    "adresse_livraison": {
+      "ligne1": "17 avenue Carnot",
+      "code_postal": "63000",
+      "ville": "Clermont-Ferrand",
+      "pays": "France"
+    },
+    "date_inscription": "2024-09-05"
+  },
+  {
+    "client_id": "CLI-013",
+    "nom": "Blanchard",
+    "prenom": "Karine",
+    "email": "karine.blanchard@example.com",
+    "adresse_livraison": {
+      "ligne1": "22 rue Pasteur",
+      "code_postal": "49000",
+      "ville": "Angers",
+      "pays": "France"
+    },
+    "date_inscription": "2026-12-12"
+  },
+  {
+    "client_id": "CLI-014",
+    "nom": "Marchand",
+    "prenom": "Olivier",
+    "email": "olivier.marchand@example.com",
+    "adresse_livraison": {
+      "ligne1": "6 rue Saint-Michel",
+      "code_postal": "34000",
+      "ville": "Montpellier",
+      "pays": "France"
+    },
+    "date_inscription": "2026-12-22"
+  },
+  {
+    "client_id": "CLI-015",
+    "nom": "Lemaire",
+    "prenom": "Pauline",
+    "email": "pauline.lemaire@example.com",
+    "adresse_livraison": {
+      "ligne1": "48 rue Jean Moulin",
+      "code_postal": "80000",
+      "ville": "Amiens",
+      "pays": "France"
+    },
+    "date_inscription": "2026-09-17"
+  },
+  {
+    "client_id": "CLI-016",
+    "nom": "Gauthier",
+    "prenom": "Romain",
+    "email": "romain.gauthier@example.com",
+    "adresse_livraison": {
+      "ligne1": "15 boulevard Voltaire",
+      "code_postal": "51100",
+      "ville": "Reims",
+      "pays": "France"
+    },
+    "date_inscription": "2026-12-23"
+  },
+  {
+    "client_id": "CLI-017",
+    "nom": "Vidal",
+    "prenom": "Sandrine",
+    "email": "sandrine.vidal@example.com",
+    "adresse_livraison": {
+      "ligne1": "72 rue Alsace-Lorraine",
+      "code_postal": "37000",
+      "ville": "Tours",
+      "pays": "France"
+    },
+    "date_inscription": "2024-05-14"
+  },
+  {
+    "client_id": "CLI-018",
+    "nom": "Noël",
+    "prenom": "Sébastien",
+    "email": "sebastien.noel@example.com",
+    "adresse_livraison": {
+      "ligne1": "4 allée des Chênes",
+      "code_postal": "54000",
+      "ville": "Nancy",
+      "pays": "France"
+    },
+    "date_inscription": "2026-11-28"
+  },
+  {
+    "client_id": "CLI-019",
+    "nom": "Brun",
+    "prenom": "Valérie",
+    "email": "valerie.brun@example.com",
+    "adresse_livraison": {
+      "ligne1": "18 rue Gambetta",
+      "code_postal": "45000",
+      "ville": "Orléans",
+      "pays": "France"
+    },
+    "date_inscription": "2025-11-03"
+  },
+  {
+    "client_id": "CLI-020",
+    "nom": "Moulin",
+    "prenom": "Frédéric",
+    "email": "frederic.moulin@example.com",
+    "adresse_livraison": {
+      "ligne1": "53 rue de la Gare",
+      "code_postal": "57000",
+      "ville": "Metz",
+      "pays": "France"
+    },
+    "date_inscription": "2026-07-02"
+  },
+  {
+    "client_id": "CLI-021",
+    "nom": "Renard",
+    "prenom": "Guillaume",
+    "email": "guillaume.renard@example.com",
+    "adresse_livraison": {
+      "ligne1": "29 avenue Foch",
+      "code_postal": "25000",
+      "ville": "Besançon",
+      "pays": "France"
+    },
+    "date_inscription": "2026-11-29"
+  },
+  {
+    "client_id": "CLI-022",
+    "nom": "Barbier",
+    "prenom": "Céline",
+    "email": "celine.barbier@example.com",
+    "adresse_livraison": {
+      "ligne1": "12 rue des Jardins",
+      "code_postal": "14000",
+      "ville": "Caen",
+      "pays": "France"
+    },
+    "date_inscription": "2026-10-05"
+  },
+  {
+    "client_id": "CLI-023",
+    "nom": "Meyer",
+    "prenom": "Patrick",
+    "email": "patrick.meyer@example.com",
+    "adresse_livraison": {
+      "ligne1": "81 route de Lyon",
+      "code_postal": "68000",
+      "ville": "Colmar",
+      "pays": "France"
+    },
+    "date_inscription": "2025-03-21"
+  },
+  {
+    "client_id": "CLI-024",
+    "nom": "Roy",
+    "prenom": "Amélie",
+    "email": "amelie.roy@example.com",
+    "adresse_livraison": {
+      "ligne1": "24 rue du Port",
+      "code_postal": "17000",
+      "ville": "La Rochelle",
+      "pays": "France"
+    },
+    "date_inscription": "2026-12-08"
   }
 ]
