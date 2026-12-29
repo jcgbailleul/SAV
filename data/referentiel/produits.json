@@ -1,0 +1,84 @@
+[
+  {
+    "reference": "PR-090",
+    "nom": "Support mural orientable",
+    "categorie_produit": "Accessoire",
+    "prix_unitaire_eur": 24.9,
+    "garantie_mois": 24,
+    "taux_sav_pourcent": 0.6,
+    "poids_grammes": 320,
+    "fragile": false,
+    "stock_disponible": 145,
+    "compatible_avec": [
+      "PR-402"
+    ],
+    "notes_sav": "Livré avec kit de visserie standard. Aucun défaut récurrent signalé."
+  },
+  {
+    "reference": "PR-115",
+    "nom": "Lampe de bureau LED nomade",
+    "categorie_produit": "Éclairage",
+    "prix_unitaire_eur": 49.9,
+    "garantie_mois": 24,
+    "taux_sav_pourcent": 1.9,
+    "poids_grammes": 580,
+    "fragile": true,
+    "stock_disponible": 62,
+    "compatible_avec": [],
+    "notes_sav": "Emballage d'origine conseillé pour tout retour afin de protéger le diffuseur."
+  },
+  {
+    "reference": "PR-208",
+    "nom": "Batterie externe 20 000 mAh",
+    "categorie_produit": "Énergie",
+    "prix_unitaire_eur": 39.9,
+    "garantie_mois": 24,
+    "taux_sav_pourcent": 3.2,
+    "poids_grammes": 410,
+    "fragile": false,
+    "stock_disponible": 88,
+    "compatible_avec": [],
+    "notes_sav": "Contient une batterie lithium-ion : étiquetage transport réglementaire requis en expédition."
+  },
+  {
+    "reference": "PR-310",
+    "nom": "Ventilateur colonne silencieux",
+    "categorie_produit": "Confort thermique",
+    "prix_unitaire_eur": 129.0,
+    "garantie_mois": 24,
+    "taux_sav_pourcent": 5.4,
+    "poids_grammes": 4200,
+    "fragile": true,
+    "stock_disponible": 19,
+    "compatible_avec": [],
+    "notes_sav": "Taux de SAV en hausse sur le lot T4-2026 (bruit moteur / mise en sécurité thermique)."
+  },
+  {
+    "reference": "PR-402",
+    "nom": "Station météo connectée",
+    "categorie_produit": "Maison connectée",
+    "prix_unitaire_eur": 89.0,
+    "garantie_mois": 24,
+    "taux_sav_pourcent": 6.8,
+    "poids_grammes": 640,
+    "fragile": true,
+    "stock_disponible": 34,
+    "compatible_avec": [
+      "PR-090"
+    ],
+    "notes_sav": "Taux de SAV élevé : vérifier en priorité la panne d'écran noir (carte d'alimentation interne)."
+  },
+  {
+    "reference": "PR-505",
+    "nom": "Enceinte Bluetooth compacte",
+    "categorie_produit": "Audio",
+    "prix_unitaire_eur": 69.0,
+    "garantie_mois": 24,
+    "taux_sav_pourcent": 2.1,
+    "poids_grammes": 510,
+    "fragile": false,
+    "stock_disponible": 51,
+    "compatible_avec": [],
+    "notes_sav": "Produit fiable, retours majoritairement liés à des rétractations ou cadeaux en double."
+  }
+]

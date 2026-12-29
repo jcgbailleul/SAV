@@ -1,0 +1,178 @@
+[
+  {
+    "numero_commande": "#2025-0740",
+    "client_id": "CLI-001",
+    "date_achat": "2025-06-10",
+    "date_livraison": "2025-06-13",
+    "statut": "livree",
+    "transporteur": "Colissimo",
+    "facture_id": "FAC-2025-0740",
+    "lignes": [
+      {
+        "reference": "PR-115",
+        "quantite": 1,
+        "prix_unitaire_eur": 49.9
+      }
+    ]
+  },
+  {
+    "numero_commande": "#2026-1042",
+    "client_id": "CLI-001",
+    "date_achat": "2026-11-14",
+    "date_livraison": "2026-11-18",
+    "statut": "livree",
+    "transporteur": "Colissimo",
+    "facture_id": "FAC-2026-1042",
+    "lignes": [
+      {
+        "reference": "PR-402",
+        "quantite": 1,
+        "prix_unitaire_eur": 89.0
+      }
+    ]
+  },
+  {
+    "numero_commande": "#2026-1190",
+    "client_id": "CLI-002",
+    "date_achat": "2026-12-18",
+    "date_livraison": "2026-12-22",
+    "statut": "livree",
+    "transporteur": "Chronopost",
+    "facture_id": "FAC-2026-1190",
+    "lignes": [
+      {
+        "reference": "PR-310",
+        "quantite": 1,
+        "prix_unitaire_eur": 129.0
+      }
+    ]
+  },
+  {
+    "numero_commande": "#2026-1188",
+    "client_id": "CLI-003",
+    "date_achat": "2026-12-17",
+    "date_livraison": "2026-12-21",
+    "statut": "livree",
+    "transporteur": "Colissimo",
+    "facture_id": "FAC-2026-1188",
+    "lignes": [
+      {
+        "reference": "PR-115",
+        "quantite": 1,
+        "prix_unitaire_eur": 49.9
+      }
+    ]
+  },
+  {
+    "numero_commande": "#2026-1175",
+    "client_id": "CLI-004",
+    "date_achat": "2026-12-16",
+    "date_livraison": "2026-12-19",
+    "statut": "livree",
+    "transporteur": "Colissimo",
+    "facture_id": "FAC-2026-1175",
+    "lignes": [
+      {
+        "reference": "PR-505",
+        "quantite": 1,
+        "prix_unitaire_eur": 69.0
+      }
+    ]
+  },
+  {
+    "numero_commande": "#2026-0412",
+    "client_id": "CLI-005",
+    "date_achat": "2026-02-11",
+    "date_livraison": "2026-02-14",
+    "statut": "livree",
+    "transporteur": "Mondial Relay",
+    "facture_id": "FAC-2026-0412",
+    "lignes": [
+      {
+        "reference": "PR-505",
+        "quantite": 1,
+        "prix_unitaire_eur": 69.0
+      }
+    ]
+  },
+  {
+    "numero_commande": "#2026-1204",
+    "client_id": "CLI-005",
+    "date_achat": "2026-12-23",
+    "date_livraison": "2026-12-28",
+    "statut": "livree",
+    "transporteur": "Colissimo",
+    "facture_id": "FAC-2026-1204",
+    "lignes": [
+      {
+        "reference": "PR-208",
+        "quantite": 2,
+        "prix_unitaire_eur": 39.9
+      }
+    ]
+  },
+  {
+    "numero_commande": "#2026-1211",
+    "client_id": "CLI-006",
+    "date_achat": "2026-12-21",
+    "date_livraison": "2026-12-26",
+    "statut": "livree",
+    "transporteur": "Chronopost",
+    "facture_id": "FAC-2026-1211",
+    "lignes": [
+      {
+        "reference": "PR-402",
+        "quantite": 1,
+        "prix_unitaire_eur": 89.0
+      }
+    ]
+  },
+  {
+    "numero_commande": "#2026-0985",
+    "client_id": "CLI-007",
+    "date_achat": "2026-10-12",
+    "date_livraison": "2026-10-15",
+    "statut": "livree",
+    "transporteur": "Colissimo",
+    "facture_id": "FAC-2026-0985",
+    "lignes": [
+      {
+        "reference": "PR-505",
+        "quantite": 1,
+        "prix_unitaire_eur": 69.0
+      }
+    ]
+  },
+  {
+    "numero_commande": "#2026-0890",
+    "client_id": "CLI-008",
+    "date_achat": "2026-11-20",
+    "date_livraison": "2026-11-24",
+    "statut": "retournee",
+    "transporteur": "Colissimo",
+    "facture_id": "FAC-2026-0890",
+    "lignes": [
+      {
+        "reference": "PR-115",
+        "quantite": 1,
+        "prix_unitaire_eur": 49.9
+      }
+    ]
+  },
+  {
+    "numero_commande": "#2026-1012",
+    "client_id": "CLI-009",
+    "date_achat": "2026-10-28",
+    "date_livraison": "2026-11-01",
+    "statut": "livree",
+    "transporteur": "Colissimo",
+    "facture_id": "FAC-2026-1012",
+    "lignes": [
+      {
+        "reference": "PR-208",
+        "quantite": 1,
+        "prix_unitaire_eur": 39.9
+      }
+    ]
+  }
+]

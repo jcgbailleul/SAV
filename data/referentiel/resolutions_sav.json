@@ -1,0 +1,38 @@
+[
+  {
+    "dossier_sav_id": "SAV-2025-019",
+    "client_id": "CLI-001",
+    "numero_commande": "#2025-0740",
+    "reference_produit": "PR-115",
+    "date_ouverture": "2025-07-02",
+    "date_cloture": "2025-07-08",
+    "categorie": "DEMANDE_INFO",
+    "statut": "cloture",
+    "resolution": "Envoi de la notice PDF en français ; client satisfait.",
+    "nb_relances_client": 0
+  },
+  {
+    "dossier_sav_id": "SAV-2026-112",
+    "client_id": "CLI-008",
+    "numero_commande": "#2026-0890",
+    "reference_produit": "PR-115",
+    "date_ouverture": "2026-12-01",
+    "date_cloture": null,
+    "categorie": "RETRACTATION",
+    "statut": "remboursement_en_retard",
+    "resolution": "Colis retour réceptionné conforme le 2026-12-09. Confirmation de remboursement sous 5 jours ouvrés envoyée le 2026-12-10 ; virement de 49,90 EUR bloqué en attente de validation comptable.",
+    "nb_relances_client": 2
+  },
+  {
+    "dossier_sav_id": "SAV-2026-128",
+    "client_id": "CLI-009",
+    "numero_commande": "#2026-1012",
+    "reference_produit": "PR-208",
+    "date_ouverture": "2026-12-17",
+    "date_cloture": null,
+    "categorie": "SAV_PANNE",
+    "statut": "en_attente_traitement",
+    "resolution": "Accusé de réception envoyé le 2026-12-17 (port USB-C inopérant). Dossier mis de côté suite au pic d'activité de fin d'année, aucune suite donnée depuis.",
+    "nb_relances_client": 0
+  }
+]
