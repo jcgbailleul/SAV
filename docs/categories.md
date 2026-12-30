@@ -72,6 +72,17 @@ Chaque demande est classée dans **une seule catégorie principale** parmi les 5
 
 Pour éviter les erreurs de classification, le **niveau de mécontentement** est évalué dans un champ séparé (`faible` | `moyen` | `eleve`) sur **toutes** les catégories.
 
+| Niveau | Définition |
+| --- | --- |
+| `faible` | Ton factuel ou courtois, sans urgence exprimée, sans agacement et sans incident de livraison ou d’expédition. Inclut une panne d’usage signalée calmement, une rétractation simple, une question d’information ou un simple renvoi de précaution. |
+| `moyen` | Au moins un de ces signaux, même sur un ton courtois : urgence ou impatience exprimée ; gêne, agacement léger, déception modérée ou contestation calme ; première relance courtoise ; incident à la livraison ou à l’expédition (colis endommagé, casse transport, article manquant, erreur de référence expédiée). |
+| `eleve` | Au moins un de ces signaux : colère explicite ou irritation fortement marquée ; mots forts ou jugement sévère ; menace ou pression insistante (avis négatif, litige, exigence de dérogation) ; relances répétées restées sans réponse ou engagement SAV non tenu. |
+
+Si des signaux de plusieurs niveaux coexistent, retenir le plus élevé.
+
+> **Note méthodologique :** le niveau évalue la combinaison du ton, de l’urgence et de l’incident de livraison ou d’expédition, et non le ton seul.
+> Un message courtois peut donc relever de `moyen`. Certains cas frontières restent par nature discutables.
+
 Un client furieux parce que son appareil reçu hier est en panne est donc classé en :
 - **Catégorie :** `SAV_PANNE`
 - **Niveau de mécontentement :** `eleve`
