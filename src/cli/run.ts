@@ -1,30 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { lireDecisions } from '../agent/journal.ts';
-import { chargerPrompt, PROMPT_VERSION } from '../agent/prompt.ts';
-import { Budget, traiterCas } from '../agent/traiterCas.ts';
-import type { ResultatCas } from '../agent/traiterCas.ts';
+import { chargerPrompt } from '../agent/prompt.ts';
+import { Budget } from '../agent/traiterCas.ts';
+import { traiterLot } from '../agent/traiterLot.ts';
 import { AgentDesactive, chargerConfig, ErreurConfig } from '../config.ts';
 import { chargerCas, chargerReferentiel, ErreurDonnees } from '../data/loader.ts';
-import { enrichir } from '../enrichissement/enrichir.ts';
 import { creerDeepSeek } from '../llm/live.ts';
 import { creerMock } from '../llm/mock.ts';
 import { CasIdSchema } from '../schemas/journal.ts';
+import { afficherResultat } from './affichage.ts';
 
 // Usage : npm run traiter -- cas-01 | tous [--mock | --live]
 
 const TOUS = 'tous';
-
-function afficher(casId: string, mode: string, resultat: ResultatCas): void {
-  const { bilan } = resultat;
-  console.log(
-    `${casId} | ${mode} | ${bilan.modele} | prompt ${PROMPT_VERSION} | ${bilan.appels} appel(s) | ` +
-      `${bilan.tokensEntree} + ${bilan.tokensSortie} tokens | ${bilan.coutEur.toFixed(6)} EUR max | ` +
-      `${bilan.latenceMs} ms | ${resultat.statut}`,
-  );
-  if (resultat.statut === 'accepte') return;
-  console.error(`${casId} : rejeté (${resultat.motif})`);
-  for (const erreur of resultat.erreurs) console.error(`  - ${erreur}`);
-}
 
 async function main(): Promise<void> {
   const [cible, ...options] = process.argv.slice(2);
@@ -49,12 +37,9 @@ async function main(): Promise<void> {
     outputDir: config.outputDir,
   };
 
-  const resultats: ResultatCas[] = [];
-  for (const ticket of tickets) {
-    const resultat = await traiterCas(ticket, enrichir(ticket, referentiel), contexte);
-    afficher(ticket.id, config.mode, resultat);
-    resultats.push(resultat);
-  }
+  const resultats = await traiterLot(tickets, referentiel, contexte, (ticket, resultat) =>
+    afficherResultat(ticket.id, config.mode, resultat),
+  );
 
   const rejets = resultats.filter(({ statut }) => statut === 'rejete').length;
   const [premier] = resultats;

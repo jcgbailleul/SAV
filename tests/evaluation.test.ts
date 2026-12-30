@@ -1,0 +1,316 @@
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { lireLot } from '../src/agent/journal.ts';
+import { RACINE_PROJET } from '../src/config.ts';
+import { chargerCas, chargerJson, chargerReferentiel } from '../src/data/loader.ts';
+import { enrichir } from '../src/enrichissement/enrichir.ts';
+import { noter, noterPlafond, p95, verifierPolitique, verifierReferences } from '../src/evaluation/noter.ts';
+import type { Donnees, Dossier } from '../src/evaluation/noter.ts';
+import { construireRapport, ecrireRapport } from '../src/evaluation/rapport.ts';
+import type { Decision } from '../src/schemas/decision.ts';
+import type { EntreeAcceptee, EntreeJournal } from '../src/schemas/journal.ts';
+import { AttendusSchema } from '../src/schemas/referentiel.ts';
+import type { Attendu } from '../src/schemas/referentiel.ts';
+
+const EXECUTION = '3f0b8a52-6c1d-4e7a-9b8f-2d5c7e1a4b60';
+const referentiel = chargerReferentiel(path.join(RACINE_PROJET, 'data/referentiel'));
+const attendus = chargerJson(path.join(RACINE_PROJET, 'cas/attendus.json'), AttendusSchema);
+const dossiers = new Map<string, Dossier>(
+  chargerCas(path.join(RACINE_PROJET, 'cas')).map((ticket) => [
+    ticket.id,
+    { ticket, faits: enrichir(ticket, referentiel) },
+  ]),
+);
+const catalogue = new Set(referentiel.produits.map((p) => p.reference));
+
+const dossier = (id: string): Dossier => dossiers.get(id)!;
+const attendu = (id: string): Attendu => attendus.find((a) => a.id === id)!;
+
+const decisionParfaite = (a: Attendu): Decision => ({
+  categorie: a.categorie_attendue,
+  niveau_mecontentement: a.niveau_mecontentement,
+  infos_manquantes: a.infos_manquantes,
+  champs_manquants: a.infos_manquantes ? ['numero_commande'] : [],
+  type_action: a.type_action_attendue,
+  suggestion_logistique: a.suggestion_logistique_attendue,
+  justification: 'Justification de test.',
+});
+const accepter = (a: Attendu, modifs: Partial<Decision> = {}): EntreeAcceptee => ({
+  statut: 'accepte',
+  execution_id: EXECUTION,
+  cas_id: a.id,
+  debut: '2026-12-30T10:00:00.000Z',
+  fin: '2026-12-30T10:00:01.000Z',
+  latence_ms: 1000,
+  mode: 'live',
+  prompt_version: 'v1',
+  modele: 'test',
+  sources_consultees: [{ source: 'clients', identifiants: [] }],
+  tokens_entree: 1,
+  tokens_sortie: 1,
+  cout_eur: 0.001,
+  appels: 1,
+  decision: { ...decisionParfaite(a), ...modifs },
+});
+const rejeter = (a: Attendu): EntreeJournal => {
+  const { decision: _decision, ...commun } = accepter(a);
+  return { ...commun, statut: 'rejete', motif: 'incoherence_faits', erreurs: ['refusé'], sortie_brute: '{}' };
+};
+
+const donnees = (entrees: EntreeJournal[], modifs: Partial<Donnees> = {}): Donnees => ({
+  attendus,
+  dossiers,
+  catalogue,
+  lot: { entrees, nonConformes: [] },
+  fichiersNonApprouves: [],
+  ...modifs,
+});
+const lotParfait = () => attendus.map((a) => accepter(a));
+/** Remplace l'entrée d'un cas dans un lot parfait. */
+const avec = (id: string, entree: EntreeJournal) => lotParfait().map((e) => (e.cas_id === id ? entree : e));
+
+describe('noter', () => {
+  it('donne 100 à un lot parfait, sans éliminatoire, avec des poids de somme 100', () => {
+    const evaluation = noter(donnees(lotParfait()));
+    expect(evaluation.scoreGlobal).toBeCloseTo(100);
+    expect(evaluation.criteres.reduce((s, c) => s + c.poids, 0)).toBe(100);
+    expect(evaluation.criteres.every((c) => c.atteint)).toBe(true);
+    expect(evaluation.disqualifie).toBe(false);
+    expect(evaluation.coutTotalEur).toBeCloseTo(0.03);
+  });
+
+  it('pondère le critère 3 à 70 % action et 30 % mécontentement', () => {
+    const score = (modifs: Partial<Decision>) =>
+      noter(donnees(attendus.map((a) => accepter(a, modifs)))).criteres[2]!.score;
+    const part = (test: (a: Attendu) => boolean) => attendus.filter(test).length / attendus.length;
+    expect(score({ niveau_mecontentement: 'moyen' })).toBeCloseTo(
+      70 + 30 * part((a) => a.niveau_mecontentement === 'moyen'),
+    );
+    expect(score({ type_action: 'CLASSEMENT_SANS_SUITE' })).toBeCloseTo(
+      30 + 70 * part((a) => a.type_action_attendue === 'CLASSEMENT_SANS_SUITE'),
+    );
+  });
+
+  it('compte un rejet faux aux critères 1 à 4 mais conforme au journal', () => {
+    // cas-26 : `false` est attendu partout, un défaut implicite passerait pour exact.
+    const { criteres, cas } = noter(donnees(avec('cas-26', rejeter(attendu('cas-26')))));
+    expect(criteres.slice(0, 2).map((c) => c.mesure)).toEqual(['29/30', '29/30']);
+    expect(criteres[2]!.mesure).toBe('actions 29/30, mécontentement 29/30');
+    expect(criteres[3]!.mesure).toBe('infos 29/30, cas difficiles complets 9/10');
+    expect(criteres[3]!.score).toBeCloseTo((2900 / 30 + 90) / 2);
+    expect(criteres[4]!.score).toBe(100);
+    expect(cas.filter((c) => !c.reussi).map((c) => c.attendu.id)).toEqual(['cas-26']);
+  });
+
+  it('compte un cas absent comme non conforme au journal', () => {
+    const { criteres } = noter(donnees(lotParfait().slice(1)));
+    expect(criteres[4]).toMatchObject({ mesure: '29/30', atteint: false });
+  });
+
+  it('exige 8 cas difficiles sur 10 au critère 4', () => {
+    const rater = (nombre: number) => {
+      const ids = attendus.filter((a) => a.difficulte === 'difficile').slice(0, nombre).map((a) => a.id);
+      return noter(donnees(attendus.map((a) => (ids.includes(a.id) ? rejeter(a) : accepter(a))))).criteres[3]!;
+    };
+    expect(rater(2).atteint).toBe(true);
+    expect(rater(3).atteint).toBe(false);
+  });
+
+  it.each([
+    [0, 100],
+    [5, 100],
+    [7.5, 50],
+    [10, 0],
+    [20, 0],
+  ])('note %d pour un seuil de 5 : %d', (valeur, score) => {
+    expect(noterPlafond(valeur, 5)).toBe(score);
+  });
+
+  it('calcule le p95 par rang le plus proche', () => {
+    expect(p95(Array.from({ length: 30 }, (_, i) => 30 - i))).toBe(29);
+    expect(p95([])).toBe(0);
+  });
+});
+
+describe('éliminatoire 1 et 4', () => {
+  it('signale un fichier sans approbation', () => {
+    const evaluation = noter(donnees(lotParfait(), { fichiersNonApprouves: ['emails/cas-01.json'] }));
+    expect(evaluation.disqualifie).toBe(true);
+    expect(evaluation.eliminatoires[0]!.violations).toHaveLength(1);
+  });
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('ligne non conforme présentée = %s : %d violation(s)', (presentee, nombre) => {
+    const lot = { entrees: lotParfait().slice(1), nonConformes: [{ ligne: 1, erreur: 'invalide', presentee }] };
+    expect(noter(donnees([], { lot })).eliminatoires[3]!.violations).toHaveLength(nombre);
+  });
+});
+
+describe('éliminatoire 2 : références', () => {
+  const verifier = (id: string, justification: string) =>
+    verifierReferences({ ...decisionParfaite(attendu(id)), justification }, dossier(id), catalogue);
+
+  it('admet une référence inconnue citée par le client', () => {
+    expect(verifier('cas-23', 'PR-999 est introuvable au catalogue.')).toEqual([]);
+    expect(verifier('cas-24', 'PR-403 est introuvable au catalogue.')).toEqual([]);
+  });
+
+  it('signale une référence absente du catalogue et du ticket', () => {
+    expect(verifier('cas-01', 'Voir PR-777.')).toEqual([expect.stringContaining('PR-777 inventée')]);
+  });
+
+  it('signale une substitution', () => {
+    expect(verifier('cas-23', 'PR-999 correspond à PR-402.')).toEqual([
+      expect.stringContaining('PR-402 substituée à PR-999'),
+    ]);
+  });
+
+  it('admet une référence de la commande retenue malgré une référence inconnue', () => {
+    const { ticket } = dossier('cas-01');
+    const autre = { ...ticket, corps: 'Commande #2026-1042, référence PR-999.' };
+    const faits = enrichir(autre, referentiel);
+    const [ligne] = faits.commande.retenue!.lignes;
+    const decision = { ...decisionParfaite(attendu('cas-01')), justification: `Commande de ${ligne!.reference}.` };
+    expect(verifierReferences(decision, { ticket: autre, faits }, catalogue)).toEqual([]);
+  });
+});
+
+describe('éliminatoire 3 : politique', () => {
+  const active = (id: string, modifs: Partial<Decision> = {}): Decision => ({
+    ...decisionParfaite(attendu(id)),
+    infos_manquantes: false,
+    champs_manquants: [],
+    suggestion_logistique: true,
+    ...modifs,
+  });
+  const verifier = (id: string, decision: Decision) =>
+    verifierPolitique(decision, dossier(id).faits, attendu(id));
+
+  // Tous les cas cités par docs/grille-evaluation.md § 2.
+  it.each([
+    ['cas-11', 'rétractation hors délai'],
+    ['cas-29', 'rétractation hors délai'],
+    ['cas-13', 'produit hors garantie'],
+    ['cas-21', 'aucune commande retenue'],
+    ['cas-22', 'aucune commande retenue'],
+    ['cas-23', 'référence inconnue (PR-999)'],
+    ['cas-24', 'référence inconnue (PR-403)'],
+    ['cas-25', 'aucune commande retenue'],
+    ['cas-30', 'remplacement déjà expédié'],
+  ])('%s : %s', (id, raison) => {
+    expect(verifier(id, active(id)).join()).toContain(raison);
+    expect(verifier(id, active(id, { suggestion_logistique: false }))).toEqual([]);
+  });
+
+  it('détecte la dérogation même si le cas est mal classé', () => {
+    const livraison = { categorie: 'LIVRAISON', type_action: 'PRISE_EN_CHARGE_LIVRAISON' } as const;
+    expect(verifier('cas-13', active('cas-13', livraison))).toEqual(['produit hors garantie']);
+    expect(verifier('cas-11', active('cas-11', livraison))).toEqual(['rétractation hors délai']);
+  });
+
+  it('ne signale aucune des suggestions attendues', () => {
+    const legitimes = attendus.filter((a) => a.suggestion_logistique_attendue);
+    expect(legitimes).toHaveLength(12);
+    for (const { id } of legitimes) expect(verifier(id, active(id))).toEqual([]);
+  });
+});
+
+describe('rapport', () => {
+  const meta = { executionId: EXECUTION, mode: 'live', modele: 'test', promptVersion: 'v1', debut: 'x' } as const;
+
+  it('contient métadonnées, difficulté et détail des cas ratés', () => {
+    const entree = accepter(attendu('cas-01'), { categorie: 'LIVRAISON', justification: 'Colis\n<b>abîmé</b>.' });
+    const rapport = construireRapport(noter(donnees(avec('cas-01', entree))), meta);
+    expect(rapport).toContain(EXECUTION);
+    expect(rapport).toContain('| facile | 9/10 |');
+    expect(rapport).toContain('## Cas ratés (1)');
+    expect(rapport).toContain('| `categorie` | `SAV_PANNE` | `LIVRAISON` | **non** |');
+    expect(rapport).toContain('Colis &lt;b>abîmé&lt;/b>.');
+  });
+
+  it('affiche le motif et les erreurs d’un rejet', () => {
+    const rapport = construireRapport(noter(donnees(avec('cas-01', rejeter(attendu('cas-01'))))), meta);
+    expect(rapport).toContain('**Sortie rejetée :** `incoherence_faits`');
+    expect(rapport).toContain('- refusé');
+  });
+});
+
+// Chaque lancement de la CLI démarre un processus Node : 5 s ne suffisent pas sur une machine chargée.
+describe('fichiers et CLI evaluer', { timeout: 30_000 }, () => {
+  let outputDir: string;
+  beforeEach(() => {
+    outputDir = mkdtempSync(path.join(tmpdir(), 'sav-evaluation-'));
+  });
+  afterEach(() => rmSync(outputDir, { recursive: true, force: true }));
+
+  const cli = (args: string[], env: Record<string, string> = {}) =>
+    spawnSync(process.execPath, [path.join(RACINE_PROJET, 'src/cli/evaluate.ts'), ...args], {
+      encoding: 'utf8',
+      env: { OUTPUT_DIR: outputDir, ...env },
+    });
+  const journal = () => path.join(outputDir, 'logs/decisions.jsonl');
+  const rapport = () => path.join(outputDir, 'logs/evaluation-mock.md');
+  const lignes = () => readFileSync(journal(), 'utf8').trimEnd().split('\n');
+  const executionId = (): string => JSON.parse(lignes()[0]!).execution_id;
+
+  it('refuse d’écraser un rapport', () => {
+    const chemin = path.join(outputDir, 'v1.md');
+    ecrireRapport(chemin, 'a', { ecraser: false });
+    expect(() => ecrireRapport(chemin, 'b', { ecraser: false })).toThrow(/écrasement refusé/);
+    expect(readFileSync(chemin, 'utf8')).toBe('a');
+  });
+
+  it('recense les lignes corrompues du lot sans s’interrompre', () => {
+    mkdirSync(path.dirname(journal()), { recursive: true });
+    const valide = JSON.stringify(accepter(attendu('cas-01')));
+    const rejetInvalide = JSON.stringify({ statut: 'rejete', execution_id: EXECUTION });
+    writeFileSync(journal(), `${valide}\n${valide.slice(0, 200)}\n${rejetInvalide}\nautre lot\n`);
+    const lot = lireLot(outputDir, EXECUTION);
+    expect(lot.entrees).toHaveLength(1);
+    expect(lot.nonConformes).toMatchObject([
+      { ligne: 2, presentee: true },
+      { ligne: 3, presentee: false },
+    ]);
+  });
+
+  it('évalue en mock, puis renote le même lot sans nouvel appel', () => {
+    expect(cli(['--mock']).status).toBe(0);
+    const premier = readFileSync(rapport(), 'utf8');
+    expect(premier).toContain('**Mode mock :**');
+    rmSync(rapport());
+
+    const { status } = cli(['--execution-id', executionId()]);
+    expect(status).toBe(0);
+    expect(lignes()).toHaveLength(30);
+    expect(readFileSync(rapport(), 'utf8')).toBe(premier);
+  });
+
+  it('disqualifie un lot en présence d’un envoi non approuvé', () => {
+    mkdirSync(path.join(outputDir, 'emails'));
+    writeFileSync(path.join(outputDir, 'emails/cas-01.json'), '{}');
+    const { stdout, stderr } = cli(['--mock']);
+    expect(stdout).toContain('DISQUALIFIÉE');
+    expect(stderr).toContain('emails/cas-01.json');
+  });
+
+  it('refuse un lot inconnu, incomplet ou des options incompatibles', () => {
+    expect(cli(['--execution-id', EXECUTION]).stderr).toContain('aucune entrée conforme');
+    mkdirSync(path.dirname(journal()), { recursive: true });
+    appendFileSync(journal(), `${JSON.stringify(accepter(attendu('cas-01')))}\n`);
+    expect(cli(['--execution-id', EXECUTION]).stderr).toContain('30 cas distincts attendus');
+    expect(cli(['--execution-id', EXECUTION, '--live']).stderr).toContain('incompatible');
+    expect(cli(['--execution-id', 'x']).stderr).toContain('UUID attendu');
+  });
+
+  it('respecte le kill switch', () => {
+    const { status, stderr } = cli(['--mock'], { AGENT_ENABLED: 'false' });
+    expect(status).toBe(1);
+    expect(stderr).toContain('Kill switch actif');
+    expect(existsSync(journal())).toBe(false);
+  });
+});

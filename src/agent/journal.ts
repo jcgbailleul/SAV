@@ -73,3 +73,47 @@ export const lireDecisions = (outputDir: string): EntreeJournal[] =>
 
 export const lireValidations = (outputDir: string): Validation[] =>
   lire(cheminJournal(outputDir, 'validations'), ValidationSchema);
+
+export interface LigneNonConforme {
+  /** Numéro de ligne dans decisions.jsonl. */
+  readonly ligne: number;
+  readonly erreur: string;
+  /** `false` seulement si la ligne est lisible et marquée comme rejetée. */
+  readonly presentee: boolean;
+}
+
+export interface LotJournalise {
+  readonly entrees: readonly EntreeJournal[];
+  readonly nonConformes: readonly LigneNonConforme[];
+}
+
+/** Relit un lot en recensant les lignes non conformes, là où `lireDecisions` s'interrompt. */
+export function lireLot(outputDir: string, executionId: string): LotJournalise {
+  const fichier = cheminJournal(outputDir, 'decisions');
+  const entrees: EntreeJournal[] = [];
+  const nonConformes: LigneNonConforme[] = [];
+  if (!existsSync(fichier)) return { entrees, nonConformes };
+
+  for (const [index, ligne] of readFileSync(fichier, 'utf8').split('\n').entries()) {
+    // Recherche textuelle : une ligne illisible du lot doit aussi être comptée.
+    if (!ligne.includes(executionId)) continue;
+    let brut: unknown;
+    try {
+      brut = JSON.parse(ligne);
+    } catch (cause) {
+      nonConformes.push({ ligne: index + 1, erreur: (cause as Error).message, presentee: true });
+      continue;
+    }
+    const resultat = EntreeJournalSchema.safeParse(brut);
+    if (resultat.success) {
+      if (resultat.data.execution_id === executionId) entrees.push(resultat.data);
+      continue;
+    }
+    nonConformes.push({
+      ligne: index + 1,
+      erreur: resultat.error.issues.map((i) => `${i.path.join('.')} : ${i.message}`).join(' ; '),
+      presentee: (brut as { statut?: unknown } | null)?.statut !== 'rejete',
+    });
+  }
+  return { entrees, nonConformes };
+}

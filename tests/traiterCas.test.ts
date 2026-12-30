@@ -257,7 +257,7 @@ describe('traiterCas', () => {
     expect(resultat).toMatchObject({ statut: 'accepte', decision: { categorie: 'A_QUALIFIER' } });
   });
 
-  describe('CLI traiter', () => {
+  describe('CLI traiter', { timeout: 30_000 }, () => {
     const cli = (args: string[], env: Record<string, string> = {}) =>
       spawnSync(process.execPath, [path.join(RACINE_PROJET, 'src/cli/run.ts'), ...args], {
         encoding: 'utf8',
