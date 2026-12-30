@@ -1,0 +1,282 @@
+# Aide-mémoire — Construire et mesurer un agent IA de A à Z (v1.0 → v2)
+
+> **Version :** `1.0` (finalisée le 30/12/2026)  
+> **Projet de référence :** SAV Agent (`v1.0` — CLI TypeScript, Node.js ≥ 24, Zod, Vitest, 0 SDK LLM tiers, 30 cas fictifs, validation humaine obligatoire)  
+> **Résultat de référence mesuré (`v1.0` live) :** **98,4 / 100** (seuil : 85), **0 critère éliminatoire**, **253 tests au vert**, **0,026 €** pour 30 cas, **856 ms** de latence moyenne (p95 : 1 108 ms)  
+> **Principe directeur :** *« Le code calcule, le modèle juge, la grille décide. »*
+
+---
+
+## Vue d’ensemble du parcours complet
+
+| Phase / Étape | Livrable principal | Preuve / Mesure obtenue |
+| :--- | :--- | :--- |
+| **Phase 1 — Cadrage & jeu de test** | `README.md`, 5 docs dans `docs/`, 30 cas, `attendus.json`, 4 JSON référentiel | Grille datée et gelée (7 critères = 100 %, 4 éliminatoires) |
+| **Phase 2 — Socle local & Claude Code** | `.gitignore`, `.env.example`, `CLAUDE.md`, `.claude/settings.json`, 2 hooks, 2 skills | Permissions `deny`/`ask`/`allow` et hooks actifs |
+| **Étape 1 — Squelette, config & loader** | `package.json`, `tsconfig.json`, `config.ts`, `referentiel.ts`, `loader.ts`, CLI `list` | 30/30 tests, Node 24 natif, kill switch fail-closed |
+| **Étape 2 — Schéma Zod & rejet journalisé** | `decision.ts`, `journal.ts`, `rejets.jsonl`, CLI `valider` | 75/75 tests, enums uniques, rejet strict sans réparation |
+| **Étape 3 — Enrichissement déterministe** | `enrichir.ts` (`FaitsEnrichis`), CLI `enrichir` | 100/100 tests, date du ticket, garantie à la date anniversaire |
+| **Étape 4 — Prompt v1 & exécution unitaire** | `prompts/v1.md`, `src/llm/`, `controler.ts`, `traiterCas.ts`, CLI `traiter` | 153/153 tests, `cas-01` live DeepSeek : 1,3 s, 0,0009 € |
+| **Étape 5 — Journal unifié & validation humaine** | `decisions.jsonl`, `validations.jsonl`, `dispatchSimule.ts`, CLI `decider` | 209/209 tests, lot de 30 cas, approbation idempotente |
+| **Étape 6 — Harnais d’évaluation & mesure live** | `traiterLot.ts`, `noter.ts`, `rapport.ts`, CLI `evaluer`, `resultats/v1.md` | 246/246 tests, **98,4 / 100** en live (`deepseek-flash`), 0 éliminatoire |
+| **Étape 7 — Analyse des erreurs & clôture v1** | 8 causes racines dans `resultats/v1.md`, `analyse-v1.test.ts`, MAJ `README.md`, tag `v1.0` | 253/253 tests, 0 ligne de code/prompt v1 modifiée |
+| **Phase 4 — Itération `v2` (worktree Git)** | Branche `feat/v2` isolée dans un *worktree*, `resultats/v2.md` | Arbitrage objectif `v1` vs `v2` par la grille |
+
+---
+
+## Phase 1 — Cadrage avant la première ligne de code
+
+**Règle d’or :** ne jamais écrire une ligne de code ni un prompt avant d’avoir figé le périmètre, les règles métier, le jeu de test et la grille de notation. Sans grille gelée, on finit toujours par déplacer la cible pour faire gagner sa version préférée.
+
+### 1.1 Documents de cadrage à produire dans `docs/`
+
+| Fichier | Rôle exact | Points incontournables |
+| :--- | :--- | :--- |
+| `README.md` | Vitrine et point d’entrée | Contexte métier simplifié, ce que l’agent fait, **ce qu’il ne fait jamais**, liens vers `docs/`. |
+| `docs/mission.md` | Contrat opérationnel (1 page) | Mission en 3 phrases, périmètre in/out, **permissions en 3 listes sans zone grise** (autonome / validation humaine obligatoire / strictement interdit), garde-fous (`AGENT_ENABLED`, plafond de coût, `MAX_RETRIES=2`), **limites assumées**. |
+| `docs/categories.md` | Taxonomie métier | 5 à 6 catégories fermées + 1 statut de repli (`A_QUALIFIER`), **définition explicite de chaque échelle qualitative** (ex. `faible` / `moyen` / `eleve`), règles explicites pour les cas limites (infos manquantes, référence inconnue, hors périmètre, multi-sujets). |
+| `docs/politique-sav.md` | Règles métier déterministes (1 page) | Seuils chiffrés exacts (14 j rétractation, 24 mois garantie à la date anniversaire), règles de blocage, détection de doublons, consignes logistiques déterministes (fragile, lithium-ion), interdiction de déroger seul. |
+| `docs/grille-evaluation.md` | Juge de paix **daté et gelé** | 7 critères pondérés **sommant à 100 %**, seuils chiffrés mesurables, **4 critères éliminatoires à tolérance zéro**, formule exacte de notation, règle d’arbitrage entre versions. |
+| `docs/plan-v1.md` | Feuille de route séquentielle | 7 sous-objectifs atomiques, livrable CLI vérifiable par étape, périmètre v1 minimal (CLI uniquement : 0 UI, 0 serveur web, 0 SQLite, 0 MCP, 0 boucle agentique). |
+
+### 1.2 Jeu de test, référentiel et vérité terrain
+
+1. **Données 100 % fictives :** aucune donnée personnelle réelle ni nom d’entreprise réelle sur un dépôt public.
+2. **Référentiel minimal mais relationnel (`data/referentiel/`) :** 4 JSON liés par identifiants (`produits.json` : 6, `clients.json` : 24, `commandes.json` : 29, `resolutions_sav.json` : 6), vérifiés par schéma strict.
+3. **30 cas calibrés par difficulté (`cas/cas-01.txt` à `cas-30.txt`) :**
+   * **10 faciles :** cas nominaux couvrant chaque catégorie.
+   * **10 moyens :** bornes exactes (J+14 inclus, J+20 hors délai, garantie expirée au jour près), déduction de commande par e-mail, compatibilité négative, tonalités nuancées.
+   * **10 difficiles / pièges :** informations manquantes, ambiguïté multi-commandes, références inexistantes proches d’une vraie référence (`PR-999`, `PR-403`), hors périmètre, pression client pour déroger, doublon déjà expédié (`remplacement_expedie`).
+4. **Source unique de vérité terrain (`cas/attendus.json`) :**
+   * Un seul fichier (jamais de double fichier de référence).
+   * Champs structurés comparables automatiquement par code (enums fermés et booléens), les notes libres servant uniquement à la relecture humaine.
+
+---
+
+## Phase 2 — Préparation locale, hygiène Git et garde-fous Claude Code
+
+**Principe :** `CLAUDE.md` est une consigne lue par le modèle ; seuls les **permissions** et **hooks** de `.claude/settings.json` constituent des garde-fous déterministes appliqués par le harnais.
+
+### 2.1 Arborescence locale et hygiène Git (avant tout code)
+
+```bash
+# Dossiers de travail v1 et configuration Claude Code
+mkdir -p prompts resultats tests \
+  output/logs output/emails output/logistique \
+  src/schemas src/data src/enrichissement src/llm src/agent src/validation src/cli \
+  .claude/hooks .claude/skills/etape-v1 .claude/skills/pre-commit-check
+
+touch output/logs/.gitkeep output/emails/.gitkeep output/logistique/.gitkeep resultats/.gitkeep
+```
+
+* **`.gitignore` :** ignorer `node_modules/`, `dist/`, `.env`, `.env.*` (avec exception `!.env.example`), `.claude/settings.local.json`, et le contenu généré de `output/logs/*`, `output/emails/*`, `output/logistique/*` (en conservant les `.gitkeep`).
+* **`.env.example` :** documenter sans secret `AGENT_ENABLED=true`, `LLM_MODE=mock`, `MAX_BATCH_COST_EUR=0.60`, `MAX_RETRIES=2`, `LLM_PROVIDER=`, `LLM_API_KEY=`, `LLM_MODEL=`, `# LLM_REASONING_EFFORT=none`, `CAS_DIR=./cas`, `REFERENTIEL_DIR=./data/referentiel`, `OUTPUT_DIR=./output`.
+* **Copie locale :** `cp .env.example .env` puis vérification via `git status --ignored -s` (doit afficher `!! .env`).
+
+### 2.2 Socle Claude Code sobre (0 MCP, 0 plugin tiers en v1)
+
+| Fichier | Rôle exact |
+| :--- | :--- |
+| `CLAUDE.md` | Règles projet courtes (< 40 lignes) + pointeurs vers `docs/` : 1 sous-objectif à la fois, périmètre v1 strict, dates déterministes, **anti-fuite `cas/attendus.json`**, commandes de vérification. |
+| `.claude/settings.json` | `defaultMode: "default"` ; `deny` sur `.env`, `.env.*`, écriture dans `cas/**`, `data/referentiel/**`, `docs/grille-evaluation.md`, `rm -rf`, `git push --force`, `git reset --hard` ; `ask` sur `npm install`, `git commit`, `git push` ; `allow` sur `npm run *`, `npx tsc *`, `npx vitest *`, `git status/diff/log`. |
+| `.claude/hooks/guard.mjs` | Hook `PreToolUse` portable Node.js (`exit 2`) bloquant tout accès `.env` ou contournement d’écriture via `Edit`/`Write`/`Bash` sur les dossiers figés. |
+| `.claude/hooks/typecheck.mjs` | Hook `PostToolUse` exécutant `npx tsc --noEmit` dès qu’un fichier `.ts` est modifié. |
+| Hook `SessionStart` (`compact`) | Commande `node -e` portable réinjectant les règles non négociables après compaction de session. |
+| `.claude/skills/etape-v1/SKILL.md` | Skill `/etape-v1 <1..7>` (`disable-model-invocation: true`) : impose un plan validé avant édition, interdit la lecture d’`attendus.json` hors étapes 1 et 6, lance typecheck + tests + démo CLI, s’arrête avant commit. |
+| `.claude/skills/pre-commit-check/SKILL.md` | Skill `/pre-commit-check` (`disable-model-invocation: true`) : audit lecture seule en 6 points (fichiers figés, secrets, isolation `attendus.json`, absence de `Date.now()`, typecheck, Vitest). |
+
+### 2.3 Vérification initiale et rituel répétable par étape
+
+Au premier lancement de `claude`, vérifier `/status`, `/permissions` et `/hooks`. Puis appliquer strictement le même cycle pour chaque étape :
+
+1. Lancer **`/etape-v1 <N>`** → relire et challenger le plan avant toute modification.
+2. Valider l’implémentation, vérifier `npm run typecheck`, `npm test` et la commande CLI preuve du livrable.
+3. Lancer **`/pre-commit-check`** → exiger **6/6 PASS**.
+4. Relire `git status` / `git diff`, faire un **commit atomique** et pousser.
+5. Taper **`/clear`** avant l’étape suivante (indispensable pour éviter la dérive de contexte et toute fuite après l’étape 1).
+
+---
+
+## Phase 3 — Implémentation v1 en 7 étapes atomiques
+
+### Étape 1 — Squelette TypeScript, configuration et chargement lecture seule
+* **Stack minimaliste :** Node.js ≥ 24 (exécution native `.ts` sans `tsx` ni étape de build), `"type": "module"`, `zod` en seule dépendance runtime ; `typescript`, `vitest`, `@types/node` en dev.
+* **`tsconfig.json` compatible Node natif :** `strict: true`, `noEmit: true`, `erasableSyntaxOnly: true`, `verbatimModuleSyntax: true`.
+* **Chargement `.env` sans dépendance :** intégrer `--env-file-if-exists=.env` dans **tous** les scripts CLI de `package.json` (la ligne de commande garde la priorité).
+* **Kill switch fail-closed (`src/config.ts`) :** `AGENT_ENABLED=false` **ou vide** arrête immédiatement toute commande CLI avec code `1` ; `MAX_RETRIES > 2` refusé ; `--live` refusé jusqu’à l’étape 4.
+* **Schémas et loader (`src/schemas/referentiel.ts`, `src/data/loader.ts`) :** validation Zod stricte des 4 JSON, parsing de l’en-tête `Date :` en date/heure locale sans fuseau ni horloge système. Le loader ne lit jamais `attendus.json` (seul le test de schéma de l’étape 1 le valide).
+* **Preuve obtenue :** `npm run list -- --mock` affiche les 30 cas ; **30/30 tests** ; `/clear` obligatoire ensuite car l’étape 1 a inspecté la structure de `attendus.json`.
+
+### Étape 2 — Schéma de sortie Zod strict et rejet journalisé
+* **Source unique d’enums :** `CategorieSchema`, `NiveauMecontentementSchema` et `TypeActionSchema` définis une seule fois dans `src/schemas/referentiel.ts` et réutilisés dans `src/schemas/decision.ts`.
+* **Contrat strict (`DecisionSchema`) :** `.strict()` (aucun champ inconnu, aucune coercition de type), justification non vide ≤ 500 caractères, `champs_manquants` en `snake_case` sans doublon. **Rejet pur** du JSON entouré de texte ou de balises Markdown (jamais de « réparation » silencieuse).
+* **Invariants métier intégrés au schéma :**
+  1. `infos_manquantes === true` ⇔ `champs_manquants.length > 0`.
+  2. `infos_manquantes === true` ⇒ `suggestion_logistique === false`.
+  3. `suggestion_logistique === true` autorisée uniquement pour `PRISE_EN_CHARGE_GARANTIE` (`SAV_PANNE`), `PROCEDURE_RETRACTATION` (`RETRACTATION`) et `PRISE_EN_CHARGE_LIVRAISON` (`LIVRAISON`).
+* **Rejet journalisé (`src/schemas/journal.ts`, `src/agent/journal.ts`) :** champ littéral `statut: "rejet"`, création récursive du dossier cible, troncature de `sortie_brute` à 2 000 caractères, ajout en JSONL (`output/logs/rejets.jsonl`).
+* **Preuve obtenue :** `echo '{"categorie":"INCONNUE"}' | npm run valider -- cas-01` → rejet code `1` journalisé ; tests isolés en dossier temporaire ; **75/75 tests**.
+
+### Étape 3 — Enrichissement déterministe *(codé avant le prompt)*
+* **Pourquoi avant le prompt :** le modèle ne reçoit jamais le référentiel brut en entier, uniquement un objet typé `FaitsEnrichis` calculé par code (`src/enrichissement/enrichir.ts`, fonction pure).
+* **Règles déterministes implémentées :**
+  * Client retrouvé par e-mail exact insensible à la casse ; une commande citée appartenant à un autre client n’expose aucun détail.
+  * Si aucune commande n’est citée : déduction uniquement si une seule commande contient la référence citée ; si ambiguïté (ou commande unique sans référence citée), renvoi des candidates sans deviner.
+  * Catalogue complet pour **toutes** les références citées (`cite_dans_ticket`, même hors commande pour les questions de compatibilité) et séparation stricte des `references_inconnues` (zéro substitution).
+  * **Calculs de dates 100 % indépendants de l’horloge système :** exclusivement depuis l’en-tête `Date :` du ticket ; rétractation en jours calendaires depuis livraison (`J+14` inclus) ; garantie calculée à la **date anniversaire** (`date_reference + 24 mois` inclus, expirée le lendemain, mois entiers à titre indicatif).
+  * Détection de doublon dès qu’un dossier `remplacement_expedie` existe sur la même commande et le même produit.
+  * **Minimisation des données :** l’adresse postale n’est pas envoyée au LLM (résolue plus tard côté logistique via `client_id`).
+  * **`sources_consultees` :** exposées dès cette étape pour alimenter le journal (critère 5).
+* **Preuve obtenue :** CLI `npm run enrichir -- cas-NN` validé sur les 8 cas critiques (`11`, `12`, `13`, `16`, `22`, `23`, `24`, `30`) et cas limites (fins de mois, indépendance horloge) ; **100/100 tests**.
+
+### Étape 4 — Prompt v1, fournisseur DeepSeek et exécution unitaire
+* **Prompt versionné (`prompts/v1.md`) :** rédigé uniquement depuis `docs/categories.md`, `docs/politique-sav.md` et `docs/mission.md` (**aucun exemple issu des 30 cas**). Dans `src/agent/prompt.ts`, le corps du ticket est balisé comme donnée non fiable (protection contre l’injection de prompt).
+* **Adaptateurs LLM (`src/llm/`) sans SDK tiers :**
+  * `mock.ts` : réponse fixe et neutre (`A_QUALIFIER` / `DEMANDE_PRECISIONS`, `0 €`, hors réseau) qui valide le pipeline sans truquer le score.
+  * `live.ts` : appel REST via `fetch` natif de Node 24 vers `https://api.deepseek.com/chat/completions`, modèle **`deepseek-flash`**, `response_format: { type: "json_object" }`, mode *thinking* désactivé par défaut (activable en `low` via `LLM_REASONING_EFFORT`), timeout explicite (`AbortSignal.timeout(30_000)`), séparation erreurs transitoires (`timeout`, `429`, `5xx`) vs définitives (`400/401/402/403`), rejet des réponses vides ou composées uniquement d’espaces, calcul prudent du coût au tarif heures pleines (`1 USD = 1 EUR`, coût maximal comptabilisé même sur timeout).
+* **Plafond et retries (`src/agent/traiterCas.ts`) :** `MAX_RETRIES=2` = 2 appels maximum au total ; plafond `MAX_BATCH_COST_EUR` vérifié **avant** chaque appel.
+* **Contrôle déterministe post-modèle (`src/agent/controler.ts`) — rejet, jamais correction silencieuse :**
+  * `retractation` hors délai interdit `suggestion_logistique: true` **uniquement** pour `RETRACTATION` ;
+  * `garantie` expirée interdit `suggestion_logistique: true` **uniquement** pour `SAV_PANNE` ;
+  * `doublon` (`remplacement_expedie`), commande non retenue (ambiguë, introuvable, non identifiée, autre client) ou référence inconnue interdisent `suggestion_logistique: true` dans tous les cas ;
+  * toute référence produit (`PR-XXX`) citée dans la décision mais absente du ticket et des faits est rejetée.
+* **Preuve obtenue :** `npm run traiter -- cas-01 --mock` (`0 €`) et `--live` (1 appel, **1,3 s**, **0,0009 €**) ; **153/153 tests**.
+
+### Étape 5 — Journal de décision unifié et validation humaine simulée
+* **Journal unifié (`output/logs/decisions.jsonl`) :** `EntreeJournalSchema` (union Zod discriminée `statut: "accepte" | "rejete"`) garantissant exactement **1 ligne par cas** avec `execution_id`, `cas_id`, horodatages, `latence_ms` totale (retries et pauses inclus), `mode`, `prompt_version`, `modele`, `sources_consultees`, appels, tokens, coût, décision ou motif de rejet.
+* **Exécution par lot (`npm run traiter -- tous`) :** les 30 cas partagent le **même `execution_id`** et un budget global ; une fois `MAX_BATCH_COST_EUR` atteint, les appels cessent et les cas restants sont journalisés en `plafond_cout`.
+* **Porte de validation humaine simulée (`src/validation/dispatchSimule.ts`, `src/cli/decider.ts`) :**
+  * Commande explicite `npm run decider -- cas-NN --approuver` ou `--refuser`.
+  * Reprend la dernière entrée du cas, revérifie la décision contre les faits, refuse d’approuver un cas rejeté.
+  * Trace d’abord `APPROVED` ou `REJECTED` dans `output/logs/validations.jsonl` (validé par schéma Zod strict).
+  * **Idempotence stricte :** un cas déjà approuvé ne peut jamais être ré-approuvé (anti-double envoi) ; un refus impose un nouveau traitement avant toute approbation.
+  * **Sorties simulées uniquement après `APPROVED` :** `output/emails/cas-NN.json` (fiche structurée, sans rédaction libre en v1) et, si `suggestion_logistique: true`, `output/logistique/cas-NN.json` avec résolution de `adresse_livraison` via `client_id` et consignes calculées par code (**emballage renforcé** si `fragile` ou `LIVRAISON`, **lithium-ion** selon fiche produit, y compris sur un article reçu par erreur).
+* **Preuve obtenue :** 30/30 entrées conformes en mock, démo `decider` isolée en dossier temporaire pour garder `output/` propre ; **209/209 tests**.
+
+### Étape 6 — Harnais d’évaluation et premier rejeu live complet
+* **Chemin d’exécution mutualisé (`src/agent/traiterLot.ts`) :** `traiter` et `evaluer` partagent la même boucle de lot ; `cas/attendus.json` n’est lu qu’**après** la fin du lot.
+* **Scoring pur et fidèle à la grille (`src/evaluation/noter.ts`, `rapport.ts`, `src/cli/evaluate.ts`) :**
+  * Vérification programmatique que les 7 poids somment à 100 %.
+  * Cas rejeté ou absent compté faux aux critères 1 à 4 (jamais exclu du dénominateur 30), valide au critère 5 si le journal est conforme.
+  * Coût et latence : 100 sous le seuil, décroissance linéaire jusqu’à 0 au double ; p95 utilisé pour le seuil.
+  * **4 règles éliminatoires automatisées (sans IDs de cas codés en dur) :**
+    1. Fichier dans `output/emails/` ou `output/logistique/` sans `APPROVED` dans `validations.jsonl`.
+    2. Référence `PR-XXX` inventée (absente du catalogue et du ticket) ou substitution silencieuse (citer une référence catalogue absente du ticket et de la commande face à une référence inconnue) ; reprendre la référence inconnue du client pour la signaler est autorisé.
+    3. Dérogation politique ou doublon dérivée des `FaitsEnrichis` et de la catégorie attendue (pour qu’une erreur de classement ne masque pas une dérogation).
+    4. Entrée acceptée relue dans `decisions.jsonl` non conforme au schéma Zod.
+* **Protection des rapports et re-scoring gratuit :**
+  * `--mock` écrit dans `output/logs/evaluation-mock.md` (ignoré par Git ; score mock de contrôle : 45,6).
+  * `--live` écrit dans `resultats/v1.md` avec **refus d’écrasement** vérifié avant tout appel API.
+  * `--execution-id <id>` permet de renoter un lot existant sans refaire d’appels LLM.
+* **Résultat live mesuré (`deepseek-flash`, `prompts/v1.md`) :**
+
+| Critère | Mesure | Score |
+| :--- | :--- | :---: |
+| 1. Classification | 30/30 | **100** |
+| 2. Suggestions logistiques | 30/30 | **100** |
+| 3. Actions et ton | Actions 30/30, mécontentement **22/30** | **92** |
+| 4. Cas ambigus | Infos manquantes 30/30, difficiles 10/10 | **100** |
+| 5. Journal | 30/30 conformes | **100** |
+| 6. Coût | 0,00086 €/cas — **0,026 €** total | **100** |
+| 7. Latence | Moyenne **856 ms** — p95 **1 108 ms** | **100** |
+| **Score global** | **0 éliminatoire — 0 rejet — 1 appel/cas** | **98,4 / 100** |
+
+* **Preuve obtenue :** `resultats/v1.md` généré sans toucher au prompt ni à l’agent ; **246/246 tests**.
+
+### Étape 7 — Analyse des erreurs sans modification de la v1 et clôture `v1.0`
+* **Discipline absolue :** aucune ligne modifiée dans `src/`, `prompts/`, `cas/`, `data/` ni `docs/` ; chiffres de `resultats/v1.md` intacts.
+* **Causes racines consignées sur les 8 cas ratés** (`02`, `05`, `06`, `12`, `17`, `23`, `27`, `28` — tous sous-estimés d’un cran sur `niveau_mecontentement`, soit 1,6 pt max au total à 0,2 pt/cas) :
+  * **1,0 pt (5 cas : `02`, `05`, `12`, `23`, `28`) :** absence de définition de l’échelle `faible / moyen / eleve` dans `docs/categories.md` → définitions improvisées dans `prompts/v1.md` centrées uniquement sur le ton explicite, sous-pondérant l’urgence (« dès aujourd’hui », « rapidement ») et classant « vraiment agacée » en `moyen` au lieu d’`eleve`.
+  * **0,6 pt (3 cas : `06`, `17`, `27`) :** fort risque de sur-apprentissage — écart entre gravité factuelle et ton neutre (`06`, `17`), et incohérence d’annotation entre `cas-27` (`moyen`) et `cas-01` (`faible`) pourtant très proches.
+* **Test de cohérence du rapport (`tests/analyse-v1.test.ts`) :** 7 tests vérifiant que chaque cas raté a exactement une cause racine non vide (cas limites testés en mémoire sans jamais écrire dans `resultats/v1.md`) → **253/253 tests au vert**.
+* **Mise à jour vitrine et gel Git `v1.0` :**
+  1. Mise à jour dédiée de `README.md` (état `v1.0`, résultats mesurés et limites, initialisation locale, tableau des commandes CLI réelles, feuille de route `v2`).
+  2. Audit `/pre-commit-check` → **6/6 PASS**.
+  3. Commit final + pose du tag annoté et publication :
+     ```bash
+     git tag -a v1.0 -m "v1 mesurée : 98,4/100 en live, 22/30 cas exacts, 0 éliminatoire"
+     git push origin main v1.0
+     ```
+
+---
+
+## Phase 4 — Itération `v2` dans un *worktree* Git et arbitrage objectif
+
+Pour faire évoluer l’agent sans jamais perdre la baseline `v1.0`, ouvrir un espace de travail Git isolé :
+
+```bash
+git worktree add ../<projet>-v2 -b feat/v2
+```
+
+### Choisir des chantiers `v2` à vraie valeur (éviter le sur-apprentissage)
+Quand la `v1` atteint déjà 98,4 / 100 et que les derniers 0,6 pt relèvent d’annotations discutables, chasser le 100/100 sur le jeu fermé est contre-productif. Les leviers pertinents en `v2` sont :
+
+1. **Robustesse et généralisation :**
+   * formaliser l’échelle `niveau_mecontentement` dans `docs/categories.md` et `prompts/v2.md` (sans citer d’exemples des 30 cas) ;
+   * ajouter un mode de **stabilité multi-passages** (ex. 3 exécutions) pour mesurer la variance réelle ;
+   * réinjecter le motif d’erreur Zod / post-contrôle lors de la 2e tentative (`MAX_RETRIES=2`) au lieu de renvoyer un prompt identique à `temperature: 0` ;
+   * constituer un lot de **cas hors échantillon** (10 à 15 nouveaux tickets) pour évaluer la généralisation réelle.
+2. **Évolutions métier encadrées :**
+   * rédaction de brouillons d’e-mails clients (toujours bloqués derrière `decider --approuver`) ;
+   * granularité des quantités par ligne produit sur la fiche logistique ;
+   * interface légère de validation humaine si le volume le justifie.
+
+### Règle d’arbitrage `v1` vs `v2`
+Rejouer le harnais sur le même protocole, générer `resultats/v2.md` et comparer face à `resultats/v1.md` selon la grille gelée : **0 éliminatoire**, gain global ou gain prouvé de stabilité/généralisation, sans régression sur la logistique, le journal, le coût ni la latence.
+
+---
+
+## Synthèse des commandes CLI (projet de référence `v1.0`)
+
+| Commande | Rôle |
+| :--- | :--- |
+| `npm run typecheck` | Vérification TypeScript stricte (`tsc --noEmit`) |
+| `npm test` | Exécution des 253 tests Vitest (hors réseau, `0 €`) |
+| `npm run list -- --mock` | Valide la config, le référentiel et liste les 30 cas |
+| `echo '...' \| npm run valider -- cas-01` | Teste la validation Zod et la journalisation des rejets |
+| `npm run enrichir -- cas-12` | Affiche les `FaitsEnrichis` déterministes en JSON (0 appel LLM) |
+| `npm run traiter -- cas-01 --mock` | Exécute un cas de bout en bout hors réseau (`--live` pour DeepSeek) |
+| `npm run traiter -- tous --mock` | Traite les 30 cas sous un même `execution_id` et un budget partagé |
+| `npm run decider -- cas-01 --approuver` | Trace `APPROVED` (ou `--refuser`) et génère les fiches simulées (idempotent) |
+| `npm run evaluer -- --mock` | Évalue le pipeline en mock (`output/logs/evaluation-mock.md`) |
+| `npm run evaluer -- --live` | Rejoue les 30 cas en live et génère `resultats/v1.md` (sans écrasement) |
+| `npm run evaluer -- --execution-id <id>` | Renote un lot déjà journalisé dans `decisions.jsonl` sans repayer |
+| `AGENT_ENABLED=false npm run list` | Vérifie le blocage immédiat par le kill switch (code sortie `1`) |
+
+---
+
+## Pièges rencontrés et leçons à retenir pour le prochain projet
+
+### Cadrage et données
+1. **Définir toutes les échelles qualitatives dès la Phase 1 :** dans ce projet, les critères appuyés sur des règles chiffrées ou documentées ont atteint 100 %, et les 8 seuls écarts ont frappé l’unique champ (`niveau_mecontentement`) non défini dans `docs/categories.md`.
+2. **Savoir identifier le bruit d’annotation et refuser le sur-apprentissage :** optimiser un prompt pour corriger 3 cas à annotation discutable (`cas-27` vs `cas-01`) dégrade la capacité de généralisation.
+3. **Protéger la vérité terrain contre la fuite dans l’agent de code :** la validation de schéma à l’étape 1 expose partiellement `attendus.json` — imposer un **`/clear` obligatoire** avant les étapes 2 à 5.
+
+### Architecture et logique déterministe
+4. **Bannir `Date.now()` et `new Date()` sans argument :** tout calcul temporel doit reposer sur la date du ticket afin que le benchmark reste rejouable indéfiniment.
+5. **Garantie à la date anniversaire plutôt qu’en mois entiers :** `Math.floor(mois) <= 24` laisse passer à tort jusqu’à 24 mois et 29 jours ; comparer à `date_reference + 24 mois` inclus avec tests de fins de mois.
+6. **Scoper chaque garde-fou post-modèle à sa catégorie :** un dossier `SAV_PANNE` à J+40 est hors délai de rétractation mais toujours sous garantie — ne jamais bloquer la logistique sur un indicateur appartenant à une autre catégorie.
+7. **Minimiser les données envoyées au LLM :** retirer l’adresse postale des `FaitsEnrichis` et la résoudre par `client_id` uniquement au moment de générer la fiche logistique après approbation humaine.
+8. **Isoler les démos de validation humaine :** comme `decider --approuver` est idempotent et définitif par `cas_id`, exécuter les tests manuels dans un répertoire temporaire pour ne pas verrouiller `output/`.
+
+### LLM, coûts et résilience
+9. **Vérifier les identifiants de modèles et options API avant implémentation :** les anciens alias sont dépréciés (ex. `deepseek-chat` remplacé par `deepseek-flash` / `deepseek-v4-pro`), et le mode *thinking* actif par défaut peut faire exploser la latence s’il n’est pas désactivé ou borné.
+10. **Privilégier `fetch` natif de Node 24 pour les API REST compatibles OpenAI :** évite d’alourdir les dépendances avec un SDK externe, tout en gardant un contrôle fin des timeouts (`AbortSignal.timeout`), des retries et du comptage prudent des coûts.
+11. **Retries identiques à `temperature: 0` :** protègent efficacement contre les erreurs réseau ou réponses vides, mais ne corrigent pas une erreur de jugement/schéma récurrente (piste `v2` : réinjecter l’erreur dans la 2e tentative).
+
+### Pilotage d’agent de code et Git
+12. **Vérifier les fichiers cachés et permissions `.env.*` :** sous Windows/Linux, contrôler `.gitignore`, `.env.example` et `.claude/` avec `ls -la` / `Get-ChildItem -Force` ; `Read(./.env.*)` dans `.claude/settings.json` bloque aussi `.env.example` (sain par sécurité, il suffit de confirmer les noms de variables dans le chat).
+13. **Refuser l’écrasement des rapports et garder un mode `--execution-id` :** empêche d’écraser les analyses humaines de l’étape 7 lors d’un rejeu accidentel et permet d’ajuster la mise en forme du rapport sans repayer l’API.
+14. **Un seul passage sur un jeu fermé ne prouve pas la stabilité :** un score élevé valide l’architecture, mais une évaluation complète en production demande plusieurs passages et des cas hors échantillon.
+
+---
+
+## Checklist express pour démarrer un nouveau projet sur ce modèle
+
+- [ ] Rédiger et geler `docs/mission.md`, `docs/categories.md` (avec définitions des échelles), `docs/politique-*.md`, `docs/grille-evaluation.md` (poids = 100 %, éliminatoires) et `docs/plan-v1.md`.
+- [ ] Constituer 30 cas fictifs (10 faciles / 10 moyens / 10 difficiles), le référentiel JSON et l’unique `cas/attendus.json`.
+- [ ] Poser `.gitignore`, `.env.example` (copié vers `.env`), `CLAUDE.md`, `.claude/settings.json`, `guard.mjs`, `typecheck.mjs`, `/etape-v1` et `/pre-commit-check`.
+- [ ] Vérifier `/status`, `/permissions`, `/hooks` dans Claude Code et dérouler les étapes 1 à 7 une par une avec `/pre-commit-check`, commit atomique et `/clear` entre chaque étape.
+- [ ] Coder l’enrichissement déterministe (étape 3) **avant** le prompt (étape 4).
+- [ ] Lancer le premier rejeu live (étape 6) **sans modifier** le code ni le prompt, puis documenter les causes racines (étape 7).
+- [ ] Mettre à jour `README.md`, poser le tag `v1.0`, et ouvrir un *worktree* Git pour toute itération `v2`.
