@@ -152,15 +152,19 @@ export interface FaitsEnrichis {
 
 const unique = (valeurs: Iterable<string>): string[] => [...new Set(valeurs)];
 
+/** Références citées, normalisées en `PR-…`, qu'elles existent ou non au catalogue. */
+export function extraireReferences(texte: string): string[] {
+  // Toute longueur est admise : une référence mal formée doit ressortir comme inconnue.
+  return unique(Array.from(texte.matchAll(/\bPR[- ]?(\d+)\b/gi), ([, chiffres]) => `PR-${chiffres}`));
+}
+
 function extraireCitations({ objet, corps }: Ticket): { numeros: string[]; references: string[] } {
   const texte = `${objet}\n${corps}`;
   // Sans « # », le mot « commande » est exigé pour ne pas confondre avec une plage d'années.
   const numeros = texte.matchAll(/(?:#\s*|\bcommande\s+(?:n°\s*)?)(\d{4}-\d{4})(?![\d-])/gi);
-  // Toute longueur est admise : une référence mal formée doit ressortir comme inconnue.
-  const references = texte.matchAll(/\bPR[- ]?(\d+)\b/gi);
   return {
     numeros: unique(Array.from(numeros, ([, numero]) => `#${numero}`)),
-    references: unique(Array.from(references, ([, chiffres]) => `PR-${chiffres}`)),
+    references: extraireReferences(texte),
   };
 }
 

@@ -11,6 +11,7 @@
     "list": "node --env-file-if-exists=.env src/cli/list.ts",
     "valider": "node --env-file-if-exists=.env src/cli/valider.ts",
     "enrichir": "node --env-file-if-exists=.env src/cli/enrichir.ts",
+    "traiter": "node --env-file-if-exists=.env src/cli/run.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

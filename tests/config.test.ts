@@ -7,6 +7,7 @@ describe('chargerConfig', () => {
   it('applique les valeurs par défaut du plan', () => {
     expect(chargerConfig({})).toEqual({
       mode: 'mock',
+      llm: null,
       maxBatchCostEur: 0.6,
       maxRetries: 2,
       casDir: path.join(RACINE_PROJET, 'cas'),
@@ -36,16 +37,32 @@ describe('chargerConfig', () => {
     { LLM_MODE: 'autre' },
     { MAX_BATCH_COST_EUR: '-1' },
     { MAX_BATCH_COST_EUR: 'abc' },
+    { MAX_RETRIES: '0' },
     { MAX_RETRIES: '3' },
     { MAX_RETRIES: '1.5' },
   ])('rejette %j', (env) => {
     expect(() => chargerConfig(env)).toThrow(ErreurConfig);
   });
 
-  it('refuse le mode live, par option ou par variable, et laisse --mock prioritaire', () => {
-    expect(() => chargerConfig({}, ['--live'])).toThrow(/étape 4/);
-    expect(() => chargerConfig({ LLM_MODE: 'live' })).toThrow(/étape 4/);
-    expect(chargerConfig({ LLM_MODE: 'live' }, ['--mock']).mode).toBe('mock');
+  it('ouvre le mode live, par option ou par variable, et laisse --mock prioritaire', () => {
+    const env = { LLM_PROVIDER: 'deepseek', LLM_API_KEY: 'cle-test', LLM_MODEL: '' };
+    const llm = { cleApi: 'cle-test', modele: 'deepseek-flash', raisonnement: 'none' };
+    expect(chargerConfig(env, ['--live'])).toMatchObject({ mode: 'live', llm });
+    expect(chargerConfig({ ...env, LLM_MODE: 'live' })).toMatchObject({ mode: 'live', llm });
+    expect(chargerConfig({ LLM_MODE: 'live' }, ['--mock'])).toMatchObject({ mode: 'mock', llm: null });
+  });
+
+  it.each([
+    [{ LLM_PROVIDER: undefined }, 'LLM_PROVIDER'],
+    [{ LLM_PROVIDER: 'autre' }, 'LLM_PROVIDER'],
+    [{ LLM_API_KEY: undefined }, 'LLM_API_KEY'],
+    [{ LLM_API_KEY: '' }, 'LLM_API_KEY'],
+    [{ LLM_API_KEY: 'cle secrète' }, 'LLM_API_KEY'],
+    [{ LLM_MODEL: 'sans-tarif' }, 'LLM_MODEL'],
+  ])('refuse le mode live avec %j, sans divulguer la clé', (modifs, variable) => {
+    const env = { LLM_PROVIDER: 'deepseek', LLM_API_KEY: 'cle-test', ...modifs };
+    expect(() => chargerConfig(env, ['--live'])).toThrow(variable);
+    expect(() => chargerConfig(env, ['--live'])).not.toThrow(/secrète|cle-test/);
   });
 
   it('refuse les options inconnues ou contradictoires', () => {

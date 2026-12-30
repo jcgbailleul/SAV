@@ -58,6 +58,9 @@ export type ResultatValidation =
 
 /** Valide la sortie brute du modèle, sans jamais la réparer. */
 export function validerDecision(sortieBrute: string): ResultatValidation {
+  if (sortieBrute.trim() === '') {
+    return { valide: false, motif: 'json_invalide', erreurs: ['contenu vide'] };
+  }
   let brut: unknown;
   try {
     brut = JSON.parse(sortieBrute);
