@@ -1,24 +1,75 @@
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { LONGUEUR_MAX_SORTIE_BRUTE, RejetSchema } from '../schemas/journal.ts';
-import type { Rejet } from '../schemas/journal.ts';
+import type { z } from 'zod';
+import { ErreurDonnees } from '../data/loader.ts';
+import {
+  EntreeJournalSchema,
+  LONGUEUR_MAX_SORTIE_BRUTE,
+  RejetSchema,
+  ValidationSchema,
+} from '../schemas/journal.ts';
+import type { EntreeJournal, Rejet, Validation } from '../schemas/journal.ts';
+
+const JOURNAUX = {
+  rejets: RejetSchema,
+  decisions: EntreeJournalSchema,
+  validations: ValidationSchema,
+} as const;
+type NomJournal = keyof typeof JOURNAUX;
+
+const cheminJournal = (outputDir: string, nom: NomJournal): string =>
+  path.join(outputDir, 'logs', `${nom}.jsonl`);
+
+export const tronquerSortie = (sortie: string): string => sortie.slice(0, LONGUEUR_MAX_SORTIE_BRUTE);
+
+/** Valide l'entrée puis l'ajoute au journal ; n'écrit rien si elle est non conforme. */
+function ajouter<N extends NomJournal>(outputDir: string, nom: N, entree: z.input<(typeof JOURNAUX)[N]>): string {
+  const ligne = JSON.stringify(JOURNAUX[nom].parse(entree));
+  const fichier = cheminJournal(outputDir, nom);
+  mkdirSync(path.dirname(fichier), { recursive: true });
+  appendFileSync(fichier, `${ligne}\n`, 'utf8');
+  return fichier;
+}
+
+/** Relit un journal, vide s'il n'existe pas. Une seule ligne non conforme interrompt la lecture. */
+function lire<S extends z.ZodType>(fichier: string, schema: S): z.output<S>[] {
+  if (!existsSync(fichier)) return [];
+  return readFileSync(fichier, 'utf8')
+    .split('\n')
+    .flatMap((ligne, index) => {
+      if (ligne === '') return [];
+      try {
+        return [schema.parse(JSON.parse(ligne))];
+      } catch (cause) {
+        throw new ErreurDonnees(`${fichier}:${index + 1} : entrée de journal non conforme`, { cause });
+      }
+    });
+}
 
 /** Ajoute un rejet à `<outputDir>/logs/rejets.jsonl` et renvoie le chemin du fichier. */
 export function journaliserRejet(
   outputDir: string,
   rejet: Pick<Rejet, 'cas_id' | 'motif' | 'sortie_brute'> & { readonly erreurs: readonly string[] },
 ): string {
-  const entree = RejetSchema.parse({
+  return ajouter(outputDir, 'rejets', {
     statut: 'rejet',
     // Heure réelle de l'événement : n'intervient dans aucun calcul de délai.
     horodatage: new Date().toISOString(),
     cas_id: rejet.cas_id,
     motif: rejet.motif,
-    erreurs: rejet.erreurs,
-    sortie_brute: rejet.sortie_brute.slice(0, LONGUEUR_MAX_SORTIE_BRUTE),
+    erreurs: [...rejet.erreurs],
+    sortie_brute: tronquerSortie(rejet.sortie_brute),
   });
-  const fichier = path.join(outputDir, 'logs', 'rejets.jsonl');
-  mkdirSync(path.dirname(fichier), { recursive: true });
-  appendFileSync(fichier, `${JSON.stringify(entree)}\n`, 'utf8');
-  return fichier;
 }
+
+export const journaliserDecision = (outputDir: string, entree: EntreeJournal): string =>
+  ajouter(outputDir, 'decisions', entree);
+
+export const journaliserValidation = (outputDir: string, validation: Validation): string =>
+  ajouter(outputDir, 'validations', validation);
+
+export const lireDecisions = (outputDir: string): EntreeJournal[] =>
+  lire(cheminJournal(outputDir, 'decisions'), EntreeJournalSchema);
+
+export const lireValidations = (outputDir: string): Validation[] =>
+  lire(cheminJournal(outputDir, 'validations'), ValidationSchema);

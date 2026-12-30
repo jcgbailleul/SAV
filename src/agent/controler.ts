@@ -1,15 +1,20 @@
 import type { Ticket } from '../data/loader.ts';
 import { extraireReferences } from '../enrichissement/enrichir.ts';
-import type { FaitsEnrichis } from '../enrichissement/enrichir.ts';
+import type { FaitsCommande, FaitsEnrichis } from '../enrichissement/enrichir.ts';
 import type { Decision } from '../schemas/decision.ts';
 
-/** Garantie expirée pour tous les produits en cause : ceux cités, sinon toute la commande. */
-function garantieExpiree({ commande, produits }: FaitsEnrichis): boolean {
+/** Lignes en cause de la commande retenue : celles citées dans le ticket, sinon toutes. */
+export function lignesConcernees({ commande, produits }: FaitsEnrichis): FaitsCommande['lignes'] {
   const lignes = commande.retenue?.lignes ?? [];
   const citees = lignes.filter((ligne) =>
     produits.some((produit) => produit.cite_dans_ticket && produit.reference === ligne.reference),
   );
-  const enCause = citees.length > 0 ? citees : lignes;
+  return citees.length > 0 ? citees : lignes;
+}
+
+/** Garantie expirée pour tous les produits en cause. */
+function garantieExpiree(faits: FaitsEnrichis): boolean {
+  const enCause = lignesConcernees(faits);
   return enCause.length > 0 && enCause.every(({ garantie }) => garantie !== null && !garantie.active);
 }
 

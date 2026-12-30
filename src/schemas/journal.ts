@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MotifRejetSchema } from './decision.ts';
+import { DecisionSchema, MotifRejetSchema } from './decision.ts';
 
 export const LONGUEUR_MAX_SORTIE_BRUTE = 2000;
 
@@ -14,7 +14,7 @@ export const MotifRejetCasSchema = z.enum([
 ]);
 export type MotifRejet = z.infer<typeof MotifRejetCasSchema>;
 
-/** Trace d'un cas ou d'une sortie rejetés. Le journal complet des décisions relève de l'étape 5. */
+/** Sortie rejetée par `npm run valider` (rejets.jsonl), hors de tout traitement de cas. */
 export const RejetSchema = z.strictObject({
   statut: z.literal('rejet'),
   horodatage: z.iso.datetime(),
@@ -25,3 +25,69 @@ export const RejetSchema = z.strictObject({
 });
 
 export type Rejet = z.infer<typeof RejetSchema>;
+
+const compteur = z.number().int().nonnegative();
+
+const communEntree = {
+  /** Commun à toutes les entrées d'un même lot ; unique avec `cas_id`. */
+  execution_id: z.uuid(),
+  cas_id: CasIdSchema,
+  debut: z.iso.datetime(),
+  fin: z.iso.datetime(),
+  /** Durée totale du cas, nouvelles tentatives et pauses comprises. */
+  latence_ms: compteur,
+  mode: z.enum(['mock', 'live']),
+  prompt_version: z.string().min(1),
+  modele: z.string().min(1),
+  sources_consultees: z
+    .array(
+      z.strictObject({
+        source: z.enum(['clients', 'commandes', 'produits', 'resolutions_sav']),
+        identifiants: z.array(z.string().min(1)),
+      }),
+    )
+    .min(1),
+  tokens_entree: compteur,
+  tokens_sortie: compteur,
+  cout_eur: z.number().nonnegative(),
+};
+
+/** Une ligne de decisions.jsonl : exactement une par cas traité, accepté ou rejeté. */
+export const EntreeJournalSchema = z.discriminatedUnion('statut', [
+  z.strictObject({
+    statut: z.literal('accepte'),
+    ...communEntree,
+    appels: z.number().int().positive(),
+    decision: DecisionSchema,
+  }),
+  z.strictObject({
+    statut: z.literal('rejete'),
+    ...communEntree,
+    /** 0 si le plafond de coût a bloqué le premier appel. */
+    appels: compteur,
+    motif: MotifRejetCasSchema,
+    erreurs: z.array(z.string().min(1)).min(1),
+    sortie_brute: z.string().max(LONGUEUR_MAX_SORTIE_BRUTE),
+  }),
+]);
+export type EntreeJournal = z.infer<typeof EntreeJournalSchema>;
+export type EntreeAcceptee = Extract<EntreeJournal, { statut: 'accepte' }>;
+
+const communValidation = {
+  horodatage: z.iso.datetime(),
+  cas_id: CasIdSchema,
+  /** Avec `cas_id`, désigne l'entrée de decisions.jsonl examinée. */
+  execution_id: z.uuid(),
+};
+
+/** Une ligne de validations.jsonl : la décision humaine (simulée) sur une entrée acceptée. */
+export const ValidationSchema = z.discriminatedUnion('statut', [
+  z.strictObject({
+    statut: z.literal('APPROVED'),
+    ...communValidation,
+    /** Fichiers autorisés par cette approbation, relatifs au dossier de sortie. */
+    fichiers: z.array(z.string().regex(/^(emails|logistique)\/cas-\d{2}\.json$/)).min(1),
+  }),
+  z.strictObject({ statut: z.literal('REJECTED'), ...communValidation }),
+]);
+export type Validation = z.infer<typeof ValidationSchema>;

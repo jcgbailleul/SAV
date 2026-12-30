@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { controlerDecision } from '../src/agent/controler.ts';
+import { lireDecisions } from '../src/agent/journal.ts';
 import { chargerPrompt, construireRequete } from '../src/agent/prompt.ts';
 import { Budget, traiterCas } from '../src/agent/traiterCas.ts';
 import type { Contexte } from '../src/agent/traiterCas.ts';
@@ -15,7 +16,6 @@ import { creerMock } from '../src/llm/mock.ts';
 import { ErreurLlm } from '../src/llm/provider.ts';
 import type { ReponseLlm } from '../src/llm/provider.ts';
 import type { Decision } from '../src/schemas/decision.ts';
-import { RejetSchema } from '../src/schemas/journal.ts';
 
 const referentiel = chargerReferentiel(path.join(RACINE_PROJET, 'data/referentiel'));
 
@@ -116,6 +116,8 @@ describe('construireRequete', () => {
   });
 });
 
+const EXECUTION_ID = '3f0b8a52-6c1d-4e7a-9b8f-2d5c7e1a4b60';
+
 describe('traiterCas', () => {
   let outputDir: string;
   beforeEach(() => {
@@ -145,6 +147,8 @@ describe('traiterCas', () => {
     });
     const pause = vi.fn(async () => {});
     const resultat = await traiterCas(ticket, faits, {
+      executionId: EXECUTION_ID,
+      mode: 'mock',
       provider: { modele: 'factice', coutMaxEur: () => 0.02, generer },
       promptSysteme: 'consignes',
       budget: new Budget(0.6),
@@ -155,17 +159,29 @@ describe('traiterCas', () => {
     });
     return { resultat, generer, pause };
   };
-  const lireJournal = () =>
-    readFileSync(path.join(outputDir, 'logs', 'rejets.jsonl'), 'utf8')
-      .trimEnd()
-      .split('\n')
-      .map((ligne) => RejetSchema.parse(JSON.parse(ligne)));
+  const lireJournal = () => lireDecisions(outputDir);
 
-  it('accepte une décision valide au premier appel, sans rien journaliser', async () => {
+  it('accepte une décision valide au premier appel et la journalise', async () => {
     const { resultat, generer } = await lancer([valide]);
     expect(resultat).toMatchObject({ statut: 'accepte', decision: panne, bilan: { appels: 1, coutEur: 0.01 } });
     expect(generer).toHaveBeenCalledTimes(1);
-    expect(existsSync(path.join(outputDir, 'logs'))).toBe(false);
+    expect(lireJournal()).toMatchObject([
+      {
+        statut: 'accepte',
+        execution_id: EXECUTION_ID,
+        cas_id: 'cas-99',
+        mode: 'mock',
+        prompt_version: 'v1',
+        modele: 'factice',
+        sources_consultees: faits.sources_consultees,
+        appels: 1,
+        tokens_entree: 100,
+        tokens_sortie: 10,
+        cout_eur: 0.01,
+        decision: panne,
+      },
+    ]);
+    expect(existsSync(path.join(outputDir, 'logs', 'rejets.jsonl'))).toBe(false);
   });
 
   it('retente après une sortie invalide et cumule les coûts', async () => {
@@ -175,6 +191,7 @@ describe('traiterCas', () => {
       bilan: { appels: 2, tokensEntree: 200, tokensSortie: 20, coutEur: 0.02 },
     });
     expect(pause).not.toHaveBeenCalled();
+    expect(lireJournal()).toMatchObject([{ statut: 'accepte', appels: 2, cout_eur: 0.02 }]);
   });
 
   it.each([
@@ -186,7 +203,9 @@ describe('traiterCas', () => {
     const { resultat, generer } = await lancer([invalide, invalide]);
     expect(resultat).toMatchObject({ statut: 'rejete', motif, bilan: { appels: 2 } });
     expect(generer).toHaveBeenCalledTimes(2);
-    expect(lireJournal()).toMatchObject([{ cas_id: 'cas-99', motif, sortie_brute: invalide.contenu }]);
+    expect(lireJournal()).toMatchObject([
+      { statut: 'rejete', cas_id: 'cas-99', motif, appels: 2, sortie_brute: invalide.contenu },
+    ]);
   });
 
   it('retente une erreur transitoire après une pause', async () => {
@@ -205,6 +224,7 @@ describe('traiterCas', () => {
     const { resultat, generer } = await lancer([], { budget: new Budget(0.019) });
     expect(generer).not.toHaveBeenCalled();
     expect(resultat).toMatchObject({ statut: 'rejete', motif: 'plafond_cout', bilan: { appels: 0 } });
+    expect(lireJournal()).toMatchObject([{ motif: 'plafond_cout', appels: 0, sortie_brute: '' }]);
   });
 
   it('impute le coût des erreurs et bloque la tentative suivante', async () => {
@@ -212,6 +232,20 @@ describe('traiterCas', () => {
     const { resultat } = await lancer([new ErreurLlm('délai', { transitoire: true, coutEur: 0.02 })], { budget });
     expect(resultat).toMatchObject({ motif: 'plafond_cout', bilan: { appels: 1, coutEur: 0.02 } });
     expect(budget.depenseEur).toBe(0.02);
+  });
+
+  it('partage le budget entre les cas et journalise ceux qui sont bloqués', async () => {
+    const budget = new Budget(0.025);
+    await lancer([valide], { budget });
+    const { generer } = await lancer([], { budget });
+    expect(generer).not.toHaveBeenCalled();
+    expect(lireJournal()).toMatchObject([{ statut: 'accepte' }, { statut: 'rejete', motif: 'plafond_cout' }]);
+  });
+
+  it('inclut les pauses dans la latence', async () => {
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 40));
+    await lancer([new ErreurLlm('HTTP 503', { transitoire: true }), valide], { pause });
+    expect(lireJournal()[0]?.latence_ms).toBeGreaterThanOrEqual(35);
   });
 
   it('laisse remonter une erreur inattendue', async () => {
@@ -236,7 +270,24 @@ describe('traiterCas', () => {
       expect(stdout).toContain('cas-01 | mock | mock | prompt v1 | 1 appel(s)');
     });
 
+    it('traite les 30 cas sous un même execution_id, propre à chaque lot', () => {
+      for (const lot of [1, 2]) {
+        const { status, stdout } = cli(['tous', '--mock']);
+        expect(status).toBe(0);
+        expect(stdout).toContain('30/30 entrée(s) de journal conforme(s), 0 rejet(s)');
+        expect(lireJournal()).toHaveLength(30 * lot);
+      }
+      const entrees = lireJournal();
+      const lots = [entrees.slice(0, 30), entrees.slice(30)];
+      for (const lot of lots) {
+        expect(new Set(lot.map((e) => e.execution_id)).size).toBe(1);
+        expect(new Set(lot.map((e) => e.cas_id)).size).toBe(30);
+      }
+      expect(lots[0]?.[0]?.execution_id).not.toBe(lots[1]?.[0]?.execution_id);
+    });
+
     it.each([
+      [['tous', '--mock'], { AGENT_ENABLED: 'false' }, 'Kill switch actif'],
       [['cas-01', '--live'], { AGENT_ENABLED: 'false' }, 'Kill switch actif'],
       [['cas-01', '--live'], {}, 'LLM_API_KEY'],
       [['--mock'], {}, 'Usage'],
@@ -246,6 +297,7 @@ describe('traiterCas', () => {
       expect(status).toBe(1);
       expect(stdout).toBe('');
       expect(stderr).toContain(message);
+      expect(lireJournal()).toEqual([]);
     });
   });
 });
