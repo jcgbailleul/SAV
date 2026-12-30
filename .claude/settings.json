@@ -1,0 +1,72 @@
+{
+  "permissions": {
+    "defaultMode": "default",
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./.env)",
+      "Edit(./.env.*)",
+      "Write(./.env)",
+      "Write(./.env.*)",
+      "Edit(./cas/**)",
+      "Write(./cas/**)",
+      "Edit(./data/referentiel/**)",
+      "Write(./data/referentiel/**)",
+      "Edit(./docs/grille-evaluation.md)",
+      "Write(./docs/grille-evaluation.md)",
+      "Bash(rm -rf *)",
+      "Bash(git push --force *)",
+      "Bash(git push * --force)",
+      "Bash(git reset --hard *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git commit *)",
+      "Bash(npm install *)",
+      "Bash(npm i *)"
+    ],
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(npx tsc *)",
+      "Bash(npx vitest *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/typecheck.mjs\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"console.log('Rappel projet SAV Agent v1 : lire docs/plan-v1.md et docs/mission.md. Ne jamais modifier cas/, data/referentiel/ ou docs/grille-evaluation.md. Ne jamais lire cas/attendus.json pour concevoir prompts/ ou src/enrichissement/.')\""
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+node_modules/
+dist/
+
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Sorties générées à l'exécution
+output/logs/*
+!output/logs/.gitkeep
+output/emails/*
+!output/emails/.gitkeep
+output/logistique/*
+!output/logistique/.gitkeep
+
+*.log
+.DS_Store
