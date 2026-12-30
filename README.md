@@ -35,7 +35,7 @@ Un jeu de **30 demandes fictives** est déposé dans le dossier [`cas/`](cas/) a
 | [`docs/categories.md`](docs/categories.md) | Définition des 5 catégories (+ `A_QUALIFIER`), flux logistique assisté et règles en cas de doute |
 | [`docs/politique-sav.md`](docs/politique-sav.md) | Règles métier déterministes (rétractation 14 j, garantie 24 mois, casse transport, lithium, doublons) |
 | [`docs/grille-evaluation.md`](docs/grille-evaluation.md) | Grille d’évaluation pondérée (100 %), seuils de réussite et règles d’élimination |
-
+| [`docs/plan-v1.md`](docs/plan-v1.md) | Plan d’implémentation v1 figé en 7 sous-objectifs (CLI mesurée, garde-fous et passage v2) |
 ---
 
 *Suivi du projet : Phase 1 (cadrage) démarrée le 29 décembre 2026 — documentation de référence et jeu de 30 cas en place.*
