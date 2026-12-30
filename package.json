@@ -9,6 +9,7 @@
   },
   "scripts": {
     "list": "node --env-file-if-exists=.env src/cli/list.ts",
+    "valider": "node --env-file-if-exists=.env src/cli/valider.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

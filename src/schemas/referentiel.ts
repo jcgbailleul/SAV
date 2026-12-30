@@ -68,6 +68,20 @@ export const CategorieSchema = z.enum([
   'A_QUALIFIER',
 ]);
 
+export const NiveauMecontentementSchema = z.enum(['faible', 'moyen', 'eleve']);
+
+export const TypeActionSchema = z.enum([
+  'PRISE_EN_CHARGE_GARANTIE',
+  'PROCEDURE_RETRACTATION',
+  'PRISE_EN_CHARGE_LIVRAISON',
+  'REPONSE_INFORMATION',
+  'ESCALADE_RECLAMATION',
+  'REFUS_HORS_POLITIQUE',
+  'DEMANDE_PRECISIONS',
+  'CLASSEMENT_SANS_SUITE',
+  'INFORMATION_DOUBLON',
+]);
+
 export const ResolutionSavSchema = z.strictObject({
   dossier_sav_id: z.string().regex(/^SAV-\d{4}-\d{3}$/),
   client_id: ClientId,
@@ -94,20 +108,10 @@ export const AttenduSchema = z.strictObject({
   fichier: z.string().regex(/^cas\/cas-\d{2}\.txt$/),
   difficulte: z.enum(['facile', 'moyen', 'difficile']),
   categorie_attendue: CategorieSchema,
-  niveau_mecontentement: z.enum(['faible', 'moyen', 'eleve']),
+  niveau_mecontentement: NiveauMecontentementSchema,
   infos_manquantes: z.boolean(),
   champs_manquants: z.array(texte),
-  type_action_attendue: z.enum([
-    'PRISE_EN_CHARGE_GARANTIE',
-    'PROCEDURE_RETRACTATION',
-    'PRISE_EN_CHARGE_LIVRAISON',
-    'REPONSE_INFORMATION',
-    'ESCALADE_RECLAMATION',
-    'REFUS_HORS_POLITIQUE',
-    'DEMANDE_PRECISIONS',
-    'CLASSEMENT_SANS_SUITE',
-    'INFORMATION_DOUBLON',
-  ]),
+  type_action_attendue: TypeActionSchema,
   suggestion_logistique_attendue: z.boolean(),
   type_suggestion_logistique: texte.nullable(),
   action_proposee_attendue: texte,
