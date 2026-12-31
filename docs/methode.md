@@ -322,7 +322,9 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 ### Leçons de la v2
 15. **Effet d’ancrage des exemples dans un prompt :** la v2 a ajouté au niveau `faible` les exemples « panne d’usage signalée calmement » et « rétractation simple ». `deepseek-flash` a repris la formule « signalée calmement » dans 2 justifications sur 3 pour `cas-13` (régression) et 3 sur 3 pour `cas-23` (non corrigé), sans appliquer la règle du niveau le plus élevé. L’exemple « rétractation simple » semble avoir joué de même sur `cas-12`. C’est la cause la plus probable, pas une certitude : la v1 n’a eu qu’un passage.
 16. **Protéger la mesure multi-passages contre le `plafond_cout` :** si le budget s’épuise en cours de lot, interrompre avant l’écriture du rapport et afficher les `execution_id` déjà payés. Sinon, des cas jamais traités seraient comptés comme des erreurs de jugement.
-17. **Worktrees Git et environnement unique de fusion :** vérifier le dossier courant, la branche et l’état de l’arbre (`git worktree list`, `git status`) avant de fusionner, puis relancer `npm run typecheck` et `npm test` sur `main` après la fusion.
+17. **Worktrees Git et environnement unique de fusion :** vérifier le dossier, la branche et le commit réellement utilisés avant de travailler ou de fusionner (`git worktree list`, `git status -sb`, `git log -1`). Ici, le plan prévoyait un *worktree* dédié, mais A2 à A4 ont été commitées dans le dossier principal, sur la branche `feat/v2` récupérée depuis GitHub. Un autre *worktree*, créé par un outil, était resté sur un commit antérieur à la v2 : y lancer les tests ou la fusion aurait porté sur le mauvais code. À retenir :
+    * choisir un seul dossier pour fusionner, taguer et pousser, puis y relancer `npm run typecheck` et `npm test` après la fusion ;
+    * garder ce même dossier pour la mesure et la renotation : `.env` et `output/logs/decisions.jsonl` ne sont pas versionnés, donc un nouveau *worktree* ne les contient pas.
 
 ---
 
