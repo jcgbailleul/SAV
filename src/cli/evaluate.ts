@@ -18,10 +18,11 @@ import { creerDeepSeek } from '../llm/live.ts';
 import { creerMock } from '../llm/mock.ts';
 import { AttendusSchema } from '../schemas/referentiel.ts';
 import { afficherResultat } from './affichage.ts';
+import { extrairePrompt } from './options.ts';
 
-// Usage : npm run evaluer -- [--mock | --live | --execution-id <uuid>]
+// Usage : npm run evaluer -- [--mock | --live] [--prompt <version>] | --execution-id <uuid>
 
-const USAGE = 'Usage : npm run evaluer -- [--mock | --live | --execution-id <uuid>]';
+const USAGE = 'Usage : npm run evaluer -- [--mock | --live] [--prompt <version>] | --execution-id <uuid>';
 
 function lireExecutionId(args: readonly string[]): string | undefined {
   let valeurs: { 'execution-id'?: string; mock?: boolean; live?: boolean };
@@ -48,21 +49,27 @@ const cheminRapport = (mode: ModeLlm, promptVersion: string, outputDir: string):
     ? path.join(RACINE_PROJET, 'resultats', `${promptVersion}.md`)
     : path.join(outputDir, 'logs', 'evaluation-mock.md');
 
-async function executerLot(config: Config, tickets: readonly Ticket[], referentiel: Referentiel): Promise<string> {
+async function executerLot(
+  config: Config,
+  promptVersion: string,
+  tickets: readonly Ticket[],
+  referentiel: Referentiel,
+): Promise<string> {
   const executionId = randomUUID();
   const contexte = {
     executionId,
     mode: config.mode,
     provider: config.llm ? creerDeepSeek(config.llm) : creerMock(),
-    promptSysteme: chargerPrompt(),
+    promptSysteme: chargerPrompt(promptVersion),
+    promptVersion,
     budget: new Budget(config.maxBatchCostEur),
     maxTentatives: config.maxRetries,
     outputDir: config.outputDir,
   };
   // Affiché d'emblée : permet de noter le lot plus tard si la suite est interrompue.
-  console.log(`Exécution ${executionId} (${config.mode}, ${tickets.length} cas)`);
+  console.log(`Exécution ${executionId} (${config.mode}, prompt ${promptVersion}, ${tickets.length} cas)`);
   const resultats = await traiterLot(tickets, referentiel, contexte, (ticket, resultat) =>
-    afficherResultat(ticket.id, config.mode, resultat),
+    afficherResultat(ticket.id, config.mode, promptVersion, resultat),
   );
   if (resultats.every((r) => r.statut === 'rejete' && r.motif === 'erreur_fournisseur')) {
     throw new ErreurDonnees('Aucune réponse du fournisseur : rien à mesurer, aucun rapport écrit.');
@@ -84,15 +91,21 @@ function listerNonApprouves(outputDir: string): string[] {
 }
 
 async function main(): Promise<void> {
-  const args = process.argv.slice(2);
-  const idDemande = lireExecutionId(args);
+  const { version, reste } = extrairePrompt(process.argv.slice(2));
+  const idDemande = lireExecutionId(reste);
+  if (idDemande && version !== undefined) {
+    throw new ErreurConfig(`--execution-id lit la version du prompt dans le journal : incompatible avec --prompt.\n${USAGE}`);
+  }
+  const versionDemandee = version ?? PROMPT_VERSION;
   // Relire un lot n'appelle aucun modèle : le mode mock évite d'exiger une clé API.
-  const config = chargerConfig(process.env, idDemande ? ['--mock'] : args);
+  const config = chargerConfig(process.env, idDemande ? ['--mock'] : reste);
   const tickets = chargerCas(config.casDir);
   const referentiel = chargerReferentiel(config.referentielDir);
 
-  if (!idDemande && config.mode === 'live') exigerRapportAbsent(cheminRapport('live', PROMPT_VERSION, config.outputDir));
-  const executionId = idDemande ?? (await executerLot(config, tickets, referentiel));
+  if (!idDemande && config.mode === 'live') {
+    exigerRapportAbsent(cheminRapport('live', versionDemandee, config.outputDir));
+  }
+  const executionId = idDemande ?? (await executerLot(config, versionDemandee, tickets, referentiel));
 
   const lot = lireLot(config.outputDir, executionId);
   const [premiere] = lot.entrees;
