@@ -1,8 +1,9 @@
-# Aide-mémoire — Construire et mesurer un agent IA de A à Z (v1.0 → v2)
+# Aide-mémoire — Construire et mesurer un agent IA de A à Z (v1.0 → v2.0)
 
-> **Version :** `1.0` (finalisée le 30/12/2026)  
-> **Projet de référence :** SAV Agent (`v1.0` — CLI TypeScript, Node.js ≥ 24, Zod, Vitest, 0 SDK LLM tiers, 30 cas fictifs, validation humaine obligatoire)  
-> **Résultat de référence mesuré (`v1.0` live) :** **98,4 / 100** (seuil : 85), **0 critère éliminatoire**, **253 tests au vert**, **0,026 €** pour 30 cas, **856 ms** de latence moyenne (p95 : 1 108 ms)  
+> **Version :** `2.0` (31/12/2026)  
+> **Projet de référence :** SAV Agent (`v2.0` — CLI TypeScript, Node.js ≥ 24, Zod, Vitest, 0 SDK LLM tiers, 30 cas fictifs, validation humaine obligatoire)  
+> **Résultat de référence mesuré (`v2.0` live, 3 passages) :** **98,8 / 100** à chaque passage (seuil : 85, écart 0), **0 critère éliminatoire**, **312 tests au vert**, **0,084 €** pour 90 cas (0,028 € par passage), **891 ms** de latence moyenne (p95 : 1 110 / 1 455 / 1 148 ms)  
+> **Rappel `v1.0` (live, 1 passage) :** **98,4 / 100** (seuil : 85), **0 critère éliminatoire**, **253 tests au vert**, **0,026 €** pour 30 cas, **856 ms** de latence moyenne (p95 : 1 108 ms)  
 > **Principe directeur :** *« Le code calcule, le modèle juge, la grille décide. »*
 
 ---
@@ -20,7 +21,10 @@
 | **Étape 5 — Journal unifié & validation humaine** | `decisions.jsonl`, `validations.jsonl`, `dispatchSimule.ts`, CLI `decider` | 209/209 tests, lot de 30 cas, approbation idempotente |
 | **Étape 6 — Harnais d’évaluation & mesure live** | `traiterLot.ts`, `noter.ts`, `rapport.ts`, CLI `evaluer`, `resultats/v1.md` | 246/246 tests, **98,4 / 100** en live (`deepseek-flash`), 0 éliminatoire |
 | **Étape 7 — Analyse des erreurs & clôture v1** | 8 causes racines dans `resultats/v1.md`, `analyse-v1.test.ts`, MAJ `README.md`, tag `v1.0` | 253/253 tests, 0 ligne de code/prompt v1 modifiée |
-| **Phase 4 — Itération `v2` (worktree Git)** | Branche `feat/v2` isolée dans un *worktree*, `resultats/v2.md` | Arbitrage objectif `v1` vs `v2` par la grille |
+| **Étape A1 — Définition de l’échelle** | `niveau_mecontentement` défini dans `docs/categories.md`, seul fichier du commit | 253/253 tests, définition figée avant le prompt |
+| **Étape A2 — Prompt v2 & `--prompt`** | `prompts/v2.md`, `src/cli/options.ts`, option `--prompt` sur `traiter` et `evaluer` | 279/279 tests, une seule section du prompt modifiée |
+| **Étape A3 — Multi-passages & mesure live** | `--passages`, `--execution-ids`, rapport de stabilité, `resultats/v2.md` | 295/295 tests, **98,8 / 100** sur 3 passages (écart 0), 0 éliminatoire, 0,083609 € |
+| **Étape A4 — Analyse, verdict & clôture v2** | 6 causes racines et verdict dans `resultats/v2.md`, `analyse-v2.test.ts`, fusion `--no-ff`, tag `v2.0` | 312/312 tests, **`v2 retenue`** |
 
 ---
 
@@ -200,47 +204,93 @@ Au premier lancement de `claude`, vérifier `/status`, `/permissions` et `/hooks
 
 ---
 
-## Phase 4 — Itération `v2` dans un *worktree* Git et arbitrage objectif
+## Phase 4 — Itération `v2` : calibration et stabilité
 
-Pour faire évoluer l’agent sans jamais perdre la baseline `v1.0`, ouvrir un espace de travail Git isolé :
+**Principe :** changer une seule variable métier (la définition de `niveau_mecontentement`), puis la mesurer sur 3 passages. Le plan complet est dans [`docs/plan-v2.md`](plan-v2.md). Il prévoit un *worktree* et une branche `feat/v2` séparés, pour garder la référence `v1.0` intacte :
 
 ```bash
 git worktree add ../<projet>-v2 -b feat/v2
 ```
 
-### Choisir des chantiers `v2` à vraie valeur (éviter le sur-apprentissage)
-Quand la `v1` atteint déjà 98,4 / 100 et que les derniers 0,6 pt relèvent d’annotations discutables, chasser le 100/100 sur le jeu fermé est contre-productif. Les leviers pertinents en `v2` sont :
+### Règle d’arbitrage fixée avant tout appel live
+La v2 n’est retenue que si les trois conditions sont remplies :
 
-1. **Robustesse et généralisation :**
-   * formaliser l’échelle `niveau_mecontentement` dans `docs/categories.md` et `prompts/v2.md` (sans citer d’exemples des 30 cas) ;
-   * ajouter un mode de **stabilité multi-passages** (ex. 3 exécutions) pour mesurer la variance réelle ;
-   * réinjecter le motif d’erreur Zod / post-contrôle lors de la 2e tentative (`MAX_RETRIES=2`) au lieu de renvoyer un prompt identique à `temperature: 0` ;
-   * constituer un lot de **cas hors échantillon** (10 à 15 nouveaux tickets) pour évaluer la généralisation réelle.
-2. **Évolutions métier encadrées :**
-   * rédaction de brouillons d’e-mails clients (toujours bloqués derrière `decider --approuver`) ;
-   * granularité des quantités par ligne produit sur la fiche logistique ;
-   * interface légère de validation humaine si le volume le justifie.
+1. 0/4 éliminatoire à chaque passage ;
+2. logistique et journal à 30/30 à chaque passage ;
+3. moyenne **et** pire passage strictement supérieurs à 98,4.
 
-### Règle d’arbitrage `v1` vs `v2`
-Rejouer le harnais sur le même protocole, générer `resultats/v2.md` et comparer face à `resultats/v1.md` selon la grille gelée : **0 éliminatoire**, gain global ou gain prouvé de stabilité/généralisation, sans régression sur la logistique, le journal, le coût ni la latence.
+### Étape A1 — Définir l’échelle, seule
+* **Un commit, un fichier :** les trois niveaux sont définis dans `docs/categories.md` avant toute édition de prompt, sans citer de cas du jeu de test.
+* **Règle retenue :** combiner le ton, l’urgence et l’incident de livraison ou d’expédition, au lieu du ton seul.
+* **Preuve obtenue :** **253/253 tests**, aucun code modifié.
+
+### Étape A2 — `prompts/v2.md` et option `--prompt`
+* **Prompt :** copie de `prompts/v1.md`, dont seule la section `niveau_mecontentement` change.
+* **CLI :** `--prompt <version>` sur `traiter` et `evaluer`, avec un format contrôlé avant tout accès disque. La version est tracée dans le journal (`prompt_version`).
+* **Valeur par défaut inchangée :** sans option, c’est toujours `v1` qui s’exécute, même après le verdict.
+* **Preuve obtenue :** **279/279 tests**.
+
+### Étape A3 — Trois passages live
+* **`--passages <N>` :** N lots successifs, chacun avec son `execution_id`, sous un seul budget partagé.
+* **Arrêt propre sur `plafond_cout` :** en multi-passages, la commande s’interrompt sans écrire de rapport et affiche les passages complets, à renoter sans repayer.
+* **`--execution-ids <uuid1,uuid2,...>` :** renote ensemble des lots déjà journalisés, sans appel au modèle.
+* **Résultat live mesuré (`deepseek-flash`, `prompts/v2.md`) :**
+
+| Mesure | `v1.0` (1 passage) | `v2.0` (3 passages) |
+| :--- | :---: | :---: |
+| Score global | 98,4 | **98,8** à chaque passage (écart 0) |
+| Éliminatoires | 0/4 | 0/4 à chaque passage |
+| Logistique et journal | 30/30 | 30/30 à chaque passage |
+| Mécontentement exact | 22/30 | 24/30 à chaque passage |
+| Coût par passage | 0,025812 € | 0,027870 € en moyenne (0,083609 € au total) |
+| Latence moyenne | 856 ms | 891 ms |
+| Latence p95 | 1 108 ms | 1 110 / 1 455 / 1 148 ms |
+
+* **Preuve obtenue :** `resultats/v2.md` généré, aucune variation entre passages ; **295/295 tests**.
+
+### Étape A4 — Analyse des 6 écarts, verdict et clôture `v2.0`
+* **Bilan cas par cas :** 3 gains sur des incidents de livraison ou d’expédition (`05`, `06`, `17`), 1 régression (`13`), 5 écarts persistants (`02`, `12`, `23`, `27`, `28`).
+* **Causes racines des 6 écarts, tous sur `niveau_mecontentement` :**
+  * **4 mauvaises applications du barème** (`02`, `12`, `13`, `23`) ;
+  * **2 annotations discutables ou frontières floues** (`27`, `28`).
+* **Verdict du 31/12/2026 : `v2 retenue`.** Les trois conditions d’arbitrage sont remplies.
+* **Limites :** le gain est modeste (+0,4 point pour environ 8 % de coût en plus). Il vient d’une règle écrite après lecture des échecs v1 sur ce même lot : sa généralisation n’est pas prouvée. La stabilité de la v1 n’a pas été mesurée.
+* **Preuve obtenue :** `tests/analyse-v2.test.ts` contrôle les causes racines, la date et le verdict ; **312/312 tests**.
+* **Fusion et gel Git `v2.0` :**
+  ```bash
+  git switch main
+  git merge --no-ff feat/v2 -m "merge: v2 retenue après évaluation sur 3 passages"
+  git tag -a v2.0 -m "v2 retenue : 98,8/100 sur 3 passages (min 98,8, max 98,8, écart 0), 0/4 éliminatoire"
+  git push origin main v2.0
+  ```
+
+### Pistes ultérieures (post-v2)
+* **Généralisation :** lot neuf de 10 à 15 tickets hors échantillon, jamais vus pendant la rédaction des prompts.
+* **Seconde tentative enrichie :** réinjecter le motif d’erreur Zod ou du post-contrôle au 2e essai, au lieu de renvoyer un prompt identique.
+* **Brouillons d’e-mails clients :** toujours bloqués derrière `decider --approuver`.
+* **Fiche logistique :** quantités par ligne d’article.
+* **Interface légère de validation humaine :** si le volume le justifie.
 
 ---
 
-## Synthèse des commandes CLI (projet de référence `v1.0`)
+## Synthèse des commandes CLI (projet de référence `v2.0`)
 
 | Commande | Rôle |
 | :--- | :--- |
 | `npm run typecheck` | Vérification TypeScript stricte (`tsc --noEmit`) |
-| `npm test` | Exécution des 253 tests Vitest (hors réseau, `0 €`) |
+| `npm test` | Exécution des 312 tests Vitest (hors réseau, `0 €`) |
 | `npm run list -- --mock` | Valide la config, le référentiel et liste les 30 cas |
 | `echo '...' \| npm run valider -- cas-01` | Teste la validation Zod et la journalisation des rejets |
 | `npm run enrichir -- cas-12` | Affiche les `FaitsEnrichis` déterministes en JSON (0 appel LLM) |
 | `npm run traiter -- cas-01 --mock` | Exécute un cas de bout en bout hors réseau (`--live` pour DeepSeek) |
 | `npm run traiter -- tous --mock` | Traite les 30 cas sous un même `execution_id` et un budget partagé |
+| `npm run traiter -- cas-01 --mock --prompt v2` | Utilise `prompts/v2.md` ; sans `--prompt`, la version par défaut reste `v1` (même règle pour `evaluer`) |
 | `npm run decider -- cas-01 --approuver` | Trace `APPROVED` (ou `--refuser`) et génère les fiches simulées (idempotent) |
 | `npm run evaluer -- --mock` | Évalue le pipeline en mock (`output/logs/evaluation-mock.md`) |
-| `npm run evaluer -- --live` | Rejoue les 30 cas en live et génère `resultats/v1.md` (sans écrasement) |
+| `npm run evaluer -- --live` | Rejoue les 30 cas en live avec le prompt `v1` et génère `resultats/v1.md` ; refuse de démarrer si ce rapport existe |
+| `npm run evaluer -- --live --prompt v2 --passages 3` | Enchaîne 3 passages sous un budget partagé et génère `resultats/v2.md` (même refus d’écrasement) ; s’arrête sans rapport si le plafond de coût est atteint |
 | `npm run evaluer -- --execution-id <id>` | Renote un lot déjà journalisé dans `decisions.jsonl` sans repayer |
+| `npm run evaluer -- --execution-ids <uuid1,uuid2,...>` | Renote ensemble au moins 2 lots complets de même mode, modèle et prompt, sans repayer ; incompatible avec `--prompt`, `--passages`, `--mock` et `--live` |
 | `AGENT_ENABLED=false npm run list` | Vérifie le blocage immédiat par le kill switch (code sortie `1`) |
 
 ---
@@ -269,6 +319,11 @@ Rejouer le harnais sur le même protocole, générer `resultats/v2.md` et compar
 13. **Refuser l’écrasement des rapports et garder un mode `--execution-id` :** empêche d’écraser les analyses humaines de l’étape 7 lors d’un rejeu accidentel et permet d’ajuster la mise en forme du rapport sans repayer l’API.
 14. **Un seul passage sur un jeu fermé ne prouve pas la stabilité :** un score élevé valide l’architecture, mais une évaluation complète en production demande plusieurs passages et des cas hors échantillon.
 
+### Leçons de la v2
+15. **Effet d’ancrage des exemples dans un prompt :** la v2 a ajouté au niveau `faible` les exemples « panne d’usage signalée calmement » et « rétractation simple ». `deepseek-flash` a repris la formule « signalée calmement » dans 2 justifications sur 3 pour `cas-13` (régression) et 3 sur 3 pour `cas-23` (non corrigé), sans appliquer la règle du niveau le plus élevé. L’exemple « rétractation simple » semble avoir joué de même sur `cas-12`. C’est la cause la plus probable, pas une certitude : la v1 n’a eu qu’un passage.
+16. **Protéger la mesure multi-passages contre le `plafond_cout` :** si le budget s’épuise en cours de lot, interrompre avant l’écriture du rapport et afficher les `execution_id` déjà payés. Sinon, des cas jamais traités seraient comptés comme des erreurs de jugement.
+17. **Worktrees Git et environnement unique de fusion :** vérifier le dossier courant, la branche et l’état de l’arbre (`git worktree list`, `git status`) avant de fusionner, puis relancer `npm run typecheck` et `npm test` sur `main` après la fusion.
+
 ---
 
 ## Checklist express pour démarrer un nouveau projet sur ce modèle
@@ -280,3 +335,4 @@ Rejouer le harnais sur le même protocole, générer `resultats/v2.md` et compar
 - [ ] Coder l’enrichissement déterministe (étape 3) **avant** le prompt (étape 4).
 - [ ] Lancer le premier rejeu live (étape 6) **sans modifier** le code ni le prompt, puis documenter les causes racines (étape 7).
 - [ ] Mettre à jour `README.md`, poser le tag `v1.0`, et ouvrir un *worktree* Git pour toute itération `v2`.
+- [ ] Pour chaque itération : changer une seule variable, fixer la règle d’arbitrage avant tout appel live, mesurer sur 3 passages, puis dater le verdict.

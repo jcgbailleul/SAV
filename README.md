@@ -10,33 +10,46 @@ cas/*.txt → enrichir → LLM → Zod + contrôle → decisions.jsonl → decid
 
 ## État d’avancement
 
-**Version actuelle : `v1.0`** (tag Git), 30 décembre 2026. Toutes les données sont fictives.
+**Version actuelle : `v2.0`** (tag Git), 31 décembre 2026. Toutes les données sont fictives.
 
 | Phase | Contenu | Statut |
 | :--- | :--- | :---: |
 | Phase 1 | Cadrage : mission, catégories, politique SAV, grille d’évaluation, 30 cas | Terminée |
 | Phase 2 | Socle Claude Code : consignes, garde-fous et skills du projet | Terminée |
 | Phase 3 | v1 en ligne de commande, 7 étapes sur 7 ([plan](docs/plan-v1.md)) | Terminée |
+| Phase 4 | v2 : calibration et stabilité, 4 étapes sur 4, A1 à A4 ([plan](docs/plan-v2.md)) | Terminée, `v2 retenue` |
 
 ### Résultats mesurés en `--live`
 
-| Mesure | Résultat v1 |
-| :--- | :--- |
-| Modèle | `deepseek-flash` |
-| Score global | **98,4 / 100** (seuil : 85) |
-| Critères éliminatoires déclenchés | 0 sur 4 |
-| Cas entièrement exacts | 22 / 30 |
-| Coût total du lot (majorant) | 0,025812 €, soit 0,000860 € par cas |
-| Latence par cas | 856 ms en moyenne, 1 108 ms au p95 |
+La v2 ne change qu’une chose dans le jugement de l’agent : la définition de `niveau_mecontentement`.
 
-Le code est couvert par 253 tests Vitest, tous réussis.
+| Mesure | `v1.0` (1 passage) | `v2.0` (3 passages) |
+| :--- | :--- | :--- |
+| Modèle | `deepseek-flash` | `deepseek-flash` |
+| Score global (seuil : 85) | 98,4 / 100 | **98,8 / 100** à chaque passage (min et max 98,8, écart 0) |
+| Critères éliminatoires déclenchés | 0 sur 4 | 0 sur 4 à chaque passage |
+| Conformité logistique | 100 % (30/30) | 100 % (30/30) à chaque passage |
+| Conformité du journal | 100 % (30/30) | 100 % (30/30) à chaque passage |
+| Cas entièrement exacts | 22 / 30 | 24 / 30 à chaque passage |
+| Coût par passage de 30 cas (majorant) | 0,025812 € | 0,027870 € en moyenne |
+| Coût total mesuré (majorant) | 0,025812 € pour 30 cas | 0,083609 € pour 90 cas |
+| Latence moyenne par cas | 856 ms | 891 ms (889 / 900 / 884) |
+| Latence p95 | 1 108 ms | 1 110 / 1 455 / 1 148 ms |
 
-**Limites de cette mesure :**
+- **3 gains :** `cas-05`, `cas-06` et `cas-17`, tous des incidents de livraison ou d’expédition.
+- **1 régression :** `cas-13`, exact en v1 et sous-estimé aux 3 passages v2.
 
-- Le score vient d’un passage unique sur 30 cas fermés. Il ne dit rien de la variabilité du modèle ni de son comportement sur des formulations inédites.
-- Les 8 écarts portent tous sur `niveau_mecontentement`, sous-estimé d’un cran. Certaines annotations sont elles-mêmes discutables.
+Le code est couvert par 312 tests Vitest, tous réussis.
 
-Le détail des critères et la cause racine de chaque écart sont dans [`resultats/v1.md`](resultats/v1.md).
+**Limites honnêtes :**
+
+- **Gain modeste :** +0,4 point, soit 2 cas nets sur 30, pour un coût par cas en hausse d’environ 8 %.
+- **Généralisation non prouvée :** la règle à l’origine du gain a été écrite après lecture des échecs v1, sur ce même lot fermé de 30 cas.
+- **Stabilité limitée à ce lot :** l’écart nul montre que les résultats se reproduisent sur ces 30 tickets, pas qu’ils tiennent sur d’autres. La v1 n’a pas été mesurée sur 3 passages : sa propre variabilité est inconnue.
+- **Effet d’ancrage probable :** sur `cas-13` et `cas-23`, le modèle reprend l’exemple de panne « signalée calmement », ajouté au niveau `faible`, et ignore la gêne ou l’urgence exprimée par le client.
+- **6 écarts restants :** tous portent sur `niveau_mecontentement`. Quatre viennent d’une mauvaise application du barème, deux d’une annotation discutable ou d’une frontière floue (`cas-27`, `cas-28`).
+
+Le détail des critères et la cause racine de chaque écart sont dans [`resultats/v1.md`](resultats/v1.md) et [`resultats/v2.md`](resultats/v2.md).
 
 ## Contexte
 
@@ -52,13 +65,13 @@ Dans le cas d’une demande de SAV, elle doit rechercher manuellement les inform
 - **Proposer** un type d’action et indiquer si un mouvement logistique est utile, avec une courte justification.
 - **Journaliser** chaque décision ou rejet, puis attendre une validation humaine (simulée en ligne de commande).
 
-La v1 ne rédige pas encore les réponses aux clients : voir la [feuille de route](#feuille-de-route).
+L’agent ne rédige pas encore les réponses aux clients : voir la [feuille de route](#feuille-de-route).
 
 ## Ce que l’agent ne fait jamais
 
 Les permissions détaillées et les garde-fous d’exécution sont formalisés dans [`docs/mission.md`](docs/mission.md) :
 
-- Il n’envoie **aucune** réponse au client et **aucun** ordre à la logistique. Après validation humaine, la v1 écrit seulement des fichiers locaux.
+- Il n’envoie **aucune** réponse au client et **aucun** ordre à la logistique. Après validation humaine, il écrit seulement des fichiers locaux.
 - Il n’invente **aucune** référence produit absente du référentiel et ne substitue jamais une référence proche.
 - Il ne déroge **jamais** à la politique de retour, de garantie et de remboursement définie dans [`docs/politique-sav.md`](docs/politique-sav.md).
 
@@ -68,7 +81,7 @@ Les permissions détaillées et les garde-fous d’exécution sont formalisés d
 | :--- | :--- |
 | `AGENT_ENABLED=false` | Kill switch : interrompt les 6 commandes de l’agent, même en `--mock` |
 | `--mock` | Réponses fixes, sans clé API ni appel réseau, à 0 € |
-| `MAX_BATCH_COST_EUR` | Arrête le lot si le coût cumulé estimé dépasse le plafond (0,60 € prévu en v1) |
+| `MAX_BATCH_COST_EUR` | Bloque tout nouvel appel au modèle une fois le plafond de coût atteint (0,60 € prévu), tous passages confondus |
 | `MAX_RETRIES=2` | Borne les tentatives par cas ; au-delà, le rejet est journalisé |
 | Schéma Zod strict | Toute sortie non conforme est rejetée et journalisée |
 | Validation humaine | Rien n’est écrit dans `output/emails/` ni `output/logistique/` sans `--approuver` |
@@ -127,18 +140,24 @@ Les permissions détaillées et les garde-fous d’exécution sont formalisés d
 | `valider` | Contrôle une sortie JSON lue sur l’entrée standard | `npm run valider -- cas-01 < sortie.json` |
 | `traiter` | Traite un cas et journalise la décision | `npm run traiter -- cas-01 --mock` |
 | | Traite les 30 cas | `npm run traiter -- tous --mock` |
+| | Utilise le prompt v2 retenu | `npm run traiter -- cas-01 --mock --prompt v2` |
 | `decider` | Approuve une décision journalisée | `npm run decider -- cas-01 --approuver` |
 | | Refuse une décision journalisée | `npm run decider -- cas-01 --refuser` |
 | `evaluer` | Teste le harnais hors réseau | `npm run evaluer -- --mock` |
-| | Mesure le modèle réel (payant) | `npm run evaluer -- --live` |
+| | Mesure le modèle réel (payant) | `npm run evaluer -- --live --prompt v2` |
+| | Mesure la stabilité sur N passages (payant en `--live`) | `npm run evaluer -- --live --prompt v2 --passages 3` |
 | | Note un lot déjà journalisé, sans appel au modèle | `npm run evaluer -- --execution-id <uuid>` |
+| | Note ensemble plusieurs lots journalisés, sans appel au modèle | `npm run evaluer -- --execution-ids <uuid1,uuid2,...>` |
 
 **À savoir :**
 
+- **Prompt par défaut : `v1`.** Sans option, `traiter` et `evaluer` utilisent encore `prompts/v1.md`. Il faut passer `--prompt v2` pour utiliser le prompt v2 retenu.
 - `traiter` accepte aussi `--live` à la place de `--mock`.
+- `--passages <N>` vaut 1 par défaut. Les passages partagent un seul budget `MAX_BATCH_COST_EUR`. Si le plafond est atteint pendant une mesure à plusieurs passages, la commande s’arrête sans écrire de rapport et affiche les identifiants des passages complets, à renoter sans repayer.
 - En `--mock`, le score ne mesure pas la qualité de l’agent. Le rapport est écrit dans `output/logs/evaluation-mock.md`.
-- `evaluer` n’écrase jamais un rapport live existant. Pour refaire une mesure live en v1, il faut d’abord déplacer `resultats/v1.md`.
-- `--execution-id` relit le journal local `output/logs/decisions.jsonl`, qui n’est pas versionné.
+- `evaluer` n’écrase jamais un rapport live existant (`resultats/<version>.md`), y compris lors d’une renotation. `resultats/v1.md` et `resultats/v2.md` existent déjà : pour refaire une mesure live, il faut d’abord déplacer le rapport de la version concernée.
+- `--execution-id` et `--execution-ids` relisent le journal local `output/logs/decisions.jsonl`, qui n’est pas versionné. La version du prompt vient du journal : ces options sont incompatibles avec `--prompt`, `--passages`, `--mock` et `--live`.
+- `--execution-ids` attend au moins 2 lots complets, de même mode, même modèle et même prompt.
 
 **Kill switch :** avec `AGENT_ENABLED=false`, les commandes de l’agent s’arrêtent avant tout traitement. `typecheck` et `test` ne sont pas concernés.
 
@@ -160,23 +179,25 @@ Le dossier [`cas/`](cas/) contient **30 demandes fictives** et les résultats at
 | [`docs/politique-sav.md`](docs/politique-sav.md) | Règles métier déterministes (rétractation 14 j, garantie 24 mois, casse transport, lithium, doublons) |
 | [`docs/grille-evaluation.md`](docs/grille-evaluation.md) | Grille d’évaluation pondérée (100 %), seuils de réussite et règles d’élimination |
 | [`docs/plan-v1.md`](docs/plan-v1.md) | Plan d’implémentation v1 figé en 7 sous-objectifs (CLI mesurée, garde-fous et passage v2) |
+| [`docs/plan-v2.md`](docs/plan-v2.md) | Plan v2 en 4 étapes (A1 à A4) et règle d’arbitrage fixée avant la mesure |
+| [`docs/methode.md`](docs/methode.md) | Aide-mémoire : méthode suivie de A à Z, commandes et leçons retenues |
 | [`resultats/v1.md`](resultats/v1.md) | Rapport live v1 : scores, critères éliminatoires et causes racines des 8 écarts |
+| [`resultats/v2.md`](resultats/v2.md) | Rapport live v2 : 3 passages, causes racines des 6 écarts, comparaison avec la v1 et verdict |
 
 ## Feuille de route
 
-**Livré en `v1.0` :** le pipeline en ligne de commande décrit ci-dessus, son évaluation et l’analyse des erreurs. Rien de ce qui suit n’est encore développé.
+**Livré en `v1.0` :** le pipeline en ligne de commande décrit ci-dessus, son évaluation et l’analyse des erreurs.
 
-### `v2` : robustesse et évaluation
+**Livré en `v2.0` :**
 
-- **Échelle de mécontentement :** définir explicitement `niveau_mecontentement` dans la documentation et dans `prompts/v2.md`, sans ajuster l’agent aux annotations ambiguës.
-- **Stabilité :** mesurer plusieurs passages (par exemple 3 exécutions) au lieu d’un seul.
+- l’échelle `niveau_mecontentement`, définie dans [`docs/categories.md`](docs/categories.md) puis reprise dans [`prompts/v2.md`](prompts/v2.md) ;
+- la mesure de stabilité sur 3 passages live ;
+- le verdict chiffré du 31 décembre 2026 : **`v2 retenue`**.
+
+**Suites possibles, non encore développées :**
+
+- **Généralisation :** ajouter un lot de cas hors échantillon, pour vérifier que le gain de la v2 tient sur des tickets inédits.
 - **Seconde tentative :** transmettre au modèle le motif d’erreur Zod de la première.
-- **Généralisation :** ajouter un lot de cas hors échantillon.
-
-Corriger les 8 écarts rapporterait au plus 1,6 point : l’intérêt de la v2 est surtout de vérifier que le résultat tient.
-
-### Phases ultérieures
-
 - **Brouillons d’e-mails clients :** rédaction encadrée, toujours soumise à approbation humaine.
 - **Fiche logistique :** quantités précisées pour chaque ligne d’article.
 - **Interface de validation humaine :** version légère, si le besoin se confirme.
