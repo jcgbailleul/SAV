@@ -9,7 +9,13 @@ import { chargerCas, chargerJson, chargerReferentiel } from '../src/data/loader.
 import { enrichir } from '../src/enrichissement/enrichir.ts';
 import { noter, noterPlafond, p95, verifierPolitique, verifierReferences } from '../src/evaluation/noter.ts';
 import type { Donnees, Dossier } from '../src/evaluation/noter.ts';
-import { construireRapport, ecrireRapport } from '../src/evaluation/rapport.ts';
+import {
+  construireRapport,
+  construireRapportStabilite,
+  ecrireRapport,
+  listerInstables,
+  statistiques,
+} from '../src/evaluation/rapport.ts';
 import type { Decision } from '../src/schemas/decision.ts';
 import type { EntreeAcceptee, EntreeJournal } from '../src/schemas/journal.ts';
 import { AttendusSchema } from '../src/schemas/referentiel.ts';
@@ -240,6 +246,76 @@ describe('rapport', () => {
   });
 });
 
+describe('rapport de stabilité', () => {
+  const ids = [EXECUTION, '7a1c9f04-52de-4b36-8f1a-0c9d3e5b7a21', 'c4e2d6b8-1f3a-4c5d-9e7f-6a8b0c2d4e13'];
+  const construire = (lots: EntreeJournal[][]) =>
+    construireRapportStabilite(
+      lots.map((lot, i) => ({
+        evaluation: noter(donnees(lot)),
+        meta: { executionId: ids[i]!, mode: 'live', modele: 'test', promptVersion: 'v2', debut: 'x' },
+      })),
+    );
+  const rate = () => avec('cas-01', accepter(attendu('cas-01'), { categorie: 'LIVRAISON', justification: 'Mal lu.' }));
+
+  it('calcule min, max, moyenne et écart', () => {
+    const { min, max, moyenne, ecart } = statistiques([98, 95, 99.5]);
+    expect([min, max]).toEqual([95, 99.5]);
+    expect(moyenne).toBeCloseTo(97.5);
+    expect(ecart).toBeCloseTo(4.5);
+    expect(() => statistiques([])).toThrow();
+  });
+
+  it('synthétise les passages, le coût cumulé et la comparaison avec v1', () => {
+    const rapport = construire([lotParfait(), rate(), lotParfait()]);
+    for (const id of ids) expect(rapport).toContain(id);
+    expect(rapport).toContain('## Synthèse des 3 passages');
+    // Une catégorie fausse sur 30 : 25/30 de point.
+    expect(rapport).toContain('| 99,17 | 100,00 | 99,72 | **0,83** | **0,090000 €** |');
+    expect(rapport).toContain('| Score global | 98,4 | 99,72 | 99,17 | non |');
+    expect(rapport).toContain('seuil global atteint à chaque passage');
+  });
+
+  it('liste un cas instable et le détaille au format des cas ratés', () => {
+    const rapport = construire([lotParfait(), rate(), lotParfait()]);
+    expect(rapport).toContain('| cas-01 (facile) | `categorie` | `SAV_PANNE` | `LIVRAISON` | `SAV_PANNE` |');
+    expect(rapport).toContain('## Cas ratés (1)\n');
+    expect(rapport).toContain('### cas-01 (facile)\n');
+    expect(rapport).toContain('| `SAV_PANNE` | `SAV_PANNE` | **`LIVRAISON`** | `SAV_PANNE` | **non** (2/3) |');
+    expect(rapport).toContain('**Justification du modèle (passage 2) :** Mal lu.');
+  });
+
+  it('distingue un cas raté mais stable d’un cas instable', () => {
+    const rapport = construire([rate(), rate(), rate()]);
+    expect(rapport).toContain('Aucune variation inter-passages.');
+    expect(rapport).toContain('## Cas ratés (1)');
+  });
+
+  it('compte comme variations un rejet isolé et deux erreurs différentes', () => {
+    const evaluer = (entree: EntreeJournal) => noter(donnees(avec('cas-01', entree)));
+    const a = attendu('cas-01');
+    expect(listerInstables([evaluer(accepter(a)), evaluer(rejeter(a))])[0]!.champs).toHaveLength(5);
+    expect(
+      listerInstables([
+        evaluer(accepter(a, { categorie: 'LIVRAISON' })),
+        evaluer(accepter(a, { categorie: 'RETRACTATION' })),
+      ]),
+    ).toMatchObject([{ id: 'cas-01', champs: [{ champ: 'categorie', valeurs: ['LIVRAISON', 'RETRACTATION'] }] }]);
+  });
+
+  it('disqualifie l’ensemble pour un éliminatoire sur un seul passage', () => {
+    const invente = avec('cas-01', accepter(attendu('cas-01'), { justification: 'Voir PR-777.' }));
+    const rapport = construire([lotParfait(), lotParfait(), invente]);
+    expect(rapport).toContain('Verdict : **DISQUALIFIÉE');
+    expect(rapport).toContain('| Éliminatoires déclenchés | 0/4 | 0/4 | 1/4 |');
+    expect(rapport).toContain('| 3 | 2. Référence produit inventée ou substituée | cas-01 : PR-777 inventée');
+  });
+
+  it('exige que le pire passage atteigne le seuil', () => {
+    const rapport = construire([lotParfait(), lotParfait(), attendus.map(rejeter)]);
+    expect(rapport).toContain('seuil global non atteint sur au moins un passage');
+  });
+});
+
 // Chaque lancement de la CLI démarre un processus Node : 5 s ne suffisent pas sur une machine chargée.
 describe('fichiers et CLI evaluer', { timeout: 30_000 }, () => {
   let outputDir: string;
@@ -305,6 +381,64 @@ describe('fichiers et CLI evaluer', { timeout: 30_000 }, () => {
     expect(cli(['--execution-id', EXECUTION]).stderr).toContain('30 cas distincts attendus');
     expect(cli(['--execution-id', EXECUTION, '--live']).stderr).toContain('incompatible');
     expect(cli(['--execution-id', 'x']).stderr).toContain('UUID attendu');
+  });
+
+  it.each(['0', '-1', '1.5', 'abc', ''])('refuse --passages=%s avant toute exécution', (valeur) => {
+    const { status, stderr } = cli(['--mock', `--passages=${valeur}`]);
+    expect(status).toBe(1);
+    expect(stderr).toContain('entier supérieur ou égal à 1');
+    expect(existsSync(journal())).toBe(false);
+  });
+
+  it('exécute 3 passages en mock, puis les renote sans nouvel appel', () => {
+    expect(cli(['--mock', '--prompt', 'v2', '--passages', '3']).status).toBe(0);
+    const premier = readFileSync(rapport(), 'utf8');
+    expect(premier).toContain('## Synthèse des 3 passages');
+    expect(premier).toContain('Aucune variation inter-passages.');
+    const ids = [...new Set(lignes().map((ligne) => JSON.parse(ligne).execution_id as string))];
+    expect(ids).toHaveLength(3);
+    rmSync(rapport());
+
+    expect(cli(['--execution-ids', ids.join(',')]).status).toBe(0);
+    expect(lignes()).toHaveLength(90);
+    expect(readFileSync(rapport(), 'utf8')).toBe(premier);
+  });
+
+  it('refuse les options multi-passages répétées ou incompatibles', () => {
+    const autre = '7a1c9f04-52de-4b36-8f1a-0c9d3e5b7a21';
+    const liste = `${EXECUTION},${autre}`;
+    const erreur = (...args: string[]) => cli(args).stderr;
+    expect(erreur('--mock', '--passages', '2', '--passages', '3')).toContain('--passages : option répétée');
+    expect(erreur('--execution-ids', liste, '--execution-ids', liste)).toContain('--execution-ids : option répétée');
+    expect(erreur('--execution-ids', EXECUTION)).toContain('utiliser --execution-id');
+    expect(erreur('--execution-ids', `${EXECUTION},${EXECUTION}`)).toContain('en double');
+    expect(erreur('--execution-ids', `${EXECUTION},x`)).toContain('UUID attendu');
+    expect(erreur('--execution-ids', liste, '--passages', '2')).toContain('incompatible avec --passages');
+    expect(erreur('--execution-ids', liste, '--live')).toContain('incompatible avec --mock et --live');
+    expect(erreur('--execution-ids', liste, '--prompt', 'v2')).toContain('incompatibles avec --prompt');
+    expect(erreur('--execution-ids', liste, '--execution-id', autre)).toContain('incompatibles');
+  });
+
+  it('refuse de comparer des lots hétérogènes ou tronqués par le plafond', () => {
+    const autre = '7a1c9f04-52de-4b36-8f1a-0c9d3e5b7a21';
+    const ecrire = (second: EntreeJournal[]) => {
+      mkdirSync(path.dirname(journal()), { recursive: true });
+      const entrees = [...lotParfait(), ...second.map((e) => ({ ...e, execution_id: autre }))];
+      writeFileSync(journal(), `${entrees.map((e) => JSON.stringify(e)).join('\n')}\n`);
+      return cli(['--execution-ids', `${EXECUTION},${autre}`]).stderr;
+    };
+    expect(ecrire(lotParfait().map((e) => ({ ...e, prompt_version: 'v2' })))).toContain('Lots non comparables');
+    const plafonne = { ...rejeter(attendu('cas-30')), motif: 'plafond_cout', appels: 0 } as EntreeJournal;
+    expect(ecrire(avec('cas-30', plafonne))).toContain('tronqué par le plafond de coût');
+  });
+
+  it('refuse un rapport live existant avant tout appel', () => {
+    // resultats/v1.md est versionné ; le plafond infime exclut tout appel réseau en cas de régression.
+    const env = { LLM_PROVIDER: 'deepseek', LLM_API_KEY: 'factice', MAX_BATCH_COST_EUR: '0.0000001' };
+    const { status, stderr } = cli(['--live', '--prompt', 'v1', '--passages', '3'], env);
+    expect(status).toBe(1);
+    expect(stderr).toContain('écrasement refusé');
+    expect(existsSync(journal())).toBe(false);
   });
 
   it('respecte le kill switch', () => {

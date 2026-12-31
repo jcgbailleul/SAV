@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { lireDecisions } from '../agent/journal.ts';
-import { chargerPrompt } from '../agent/prompt.ts';
+import { chargerPrompt, PROMPT_VERSION } from '../agent/prompt.ts';
 import { Budget } from '../agent/traiterCas.ts';
 import { traiterLot } from '../agent/traiterLot.ts';
 import { AgentDesactive, chargerConfig, ErreurConfig } from '../config.ts';
@@ -9,16 +9,18 @@ import { creerDeepSeek } from '../llm/live.ts';
 import { creerMock } from '../llm/mock.ts';
 import { CasIdSchema } from '../schemas/journal.ts';
 import { afficherResultat } from './affichage.ts';
+import { extrairePrompt } from './options.ts';
 
-// Usage : npm run traiter -- cas-01 | tous [--mock | --live]
+// Usage : npm run traiter -- cas-01 | tous [--mock | --live] [--prompt <version>]
 
 const TOUS = 'tous';
 
 async function main(): Promise<void> {
   const [cible, ...options] = process.argv.slice(2);
-  const config = chargerConfig(process.env, options);
+  const { version: promptVersion = PROMPT_VERSION, reste } = extrairePrompt(options);
+  const config = chargerConfig(process.env, reste);
   if (cible !== TOUS && !CasIdSchema.safeParse(cible).success) {
-    throw new ErreurConfig('Usage : npm run traiter -- cas-NN | tous [--mock | --live]');
+    throw new ErreurConfig('Usage : npm run traiter -- cas-NN | tous [--mock | --live] [--prompt <version>]');
   }
 
   const cas = chargerCas(config.casDir);
@@ -31,14 +33,15 @@ async function main(): Promise<void> {
     executionId,
     mode: config.mode,
     provider: config.llm ? creerDeepSeek(config.llm) : creerMock(),
-    promptSysteme: chargerPrompt(),
+    promptSysteme: chargerPrompt(promptVersion),
+    promptVersion,
     budget: new Budget(config.maxBatchCostEur),
     maxTentatives: config.maxRetries,
     outputDir: config.outputDir,
   };
 
   const resultats = await traiterLot(tickets, referentiel, contexte, (ticket, resultat) =>
-    afficherResultat(ticket.id, config.mode, resultat),
+    afficherResultat(ticket.id, config.mode, promptVersion, resultat),
   );
 
   const rejets = resultats.filter(({ statut }) => statut === 'rejete').length;

@@ -184,6 +184,11 @@ describe('traiterCas', () => {
     expect(existsSync(path.join(outputDir, 'logs', 'rejets.jsonl'))).toBe(false);
   });
 
+  it('journalise la version de prompt demandée', async () => {
+    await lancer([valide], { promptVersion: 'v2' });
+    expect(lireJournal()).toMatchObject([{ prompt_version: 'v2' }]);
+  });
+
   it('retente après une sortie invalide et cumule les coûts', async () => {
     const { resultat, pause } = await lancer([reponse('   '), valide]);
     expect(resultat).toMatchObject({

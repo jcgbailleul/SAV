@@ -38,6 +38,8 @@ export interface Contexte {
   readonly mode: ModeLlm;
   readonly provider: LlmProvider;
   readonly promptSysteme: string;
+  /** Version de `promptSysteme`, journalisée ; `PROMPT_VERSION` par défaut. */
+  readonly promptVersion?: string;
   readonly budget: Budget;
   /** Nombre total d'appels autorisés pour un cas, premier appel compris. */
   readonly maxTentatives: number;
@@ -104,7 +106,7 @@ export async function traiterCas(ticket: Ticket, faits: FaitsEnrichis, contexte:
     fin: new Date().toISOString(),
     latence_ms: bilan.latenceMs,
     mode: contexte.mode,
-    prompt_version: PROMPT_VERSION,
+    prompt_version: contexte.promptVersion ?? PROMPT_VERSION,
     modele: bilan.modele,
     sources_consultees: faits.sources_consultees.map(({ source, identifiants }) => ({
       source,
