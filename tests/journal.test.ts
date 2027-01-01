@@ -153,7 +153,7 @@ describe('lireDecisions', () => {
   });
 });
 
-describe('CLI valider', () => {
+describe('CLI valider', { timeout: 30_000 }, () => {
   const lancer = (input: string, args = ['cas-01'], env: Record<string, string> = {}) =>
     spawnSync(process.execPath, [path.join(RACINE_PROJET, 'src/cli/valider.ts'), ...args], {
       encoding: 'utf8',

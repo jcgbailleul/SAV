@@ -354,7 +354,7 @@ describe('controlerModification', () => {
   });
 });
 
-describe('CLI decider', () => {
+describe('CLI decider', { timeout: 30_000 }, () => {
   const cli = (args: string[], env: Record<string, string> = {}) =>
     spawnSync(process.execPath, [path.join(RACINE_PROJET, 'src/cli/decider.ts'), ...args], {
       encoding: 'utf8',

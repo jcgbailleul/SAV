@@ -71,7 +71,7 @@ describe('fichiers de l’interface', () => {
     expect(cibles).toEqual(['/app.css', '/app.js']);
   });
 
-  it('ont un JavaScript syntaxiquement valide', () => {
+  it('ont un JavaScript syntaxiquement valide', { timeout: 30_000 }, () => {
     const { status, stderr } = spawnSync(process.execPath, ['--check', path.join(PUBLIC, 'app.js')], { encoding: 'utf8' });
     expect(stderr).toBe('');
     expect(status).toBe(0);

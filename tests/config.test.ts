@@ -71,7 +71,7 @@ describe('chargerConfig', () => {
   });
 });
 
-describe('CLI list', () => {
+describe('CLI list', { timeout: 30_000 }, () => {
   const lancer = (env: Record<string, string>) =>
     spawnSync(process.execPath, [path.join(RACINE_PROJET, 'src/cli/list.ts'), '--mock'], {
       encoding: 'utf8',

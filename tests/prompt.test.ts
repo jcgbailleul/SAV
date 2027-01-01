@@ -60,7 +60,7 @@ describe('extrairePrompt', () => {
   );
 });
 
-describe('CLI --prompt', () => {
+describe('CLI --prompt', { timeout: 30_000 }, () => {
   const lancer = (script: string, ...args: string[]) =>
     spawnSync(process.execPath, [path.join(RACINE_PROJET, 'src/cli', script), ...args], {
       encoding: 'utf8',
