@@ -110,6 +110,8 @@ export interface OptionsValidation {
   readonly motif?: string | undefined;
   /** Réservé à une approbation. */
   readonly modifications?: Modifications | undefined;
+  /** Profil qui décide ; tracé au journal, jamais dans les fiches. */
+  readonly validateur?: string | undefined;
 }
 
 export interface Resultat {
@@ -177,7 +179,7 @@ export function appliquerValidation(
   ticket: Ticket,
   referentiel: Referentiel,
   outputDir: string,
-  { motif, modifications }: OptionsValidation = {},
+  { motif, modifications, validateur }: OptionsValidation = {},
 ): Resultat {
   if (choix === 'APPROVED' && motif !== undefined) {
     throw new ErreurValidation(`${ticket.id} : motif réservé à un refus`);
@@ -188,6 +190,7 @@ export function appliquerValidation(
   const { execution_id, decision: initiale, mode } = trouverEntreeEnAttente(outputDir, ticket.id);
   // Heure réelle de l'événement : n'intervient dans aucun calcul de délai.
   const commun = { horodatage: new Date().toISOString(), cas_id: ticket.id, execution_id };
+  const signature = validateur === undefined ? {} : { validateur };
 
   if (choix === 'REJECTED') {
     const motifLu = MotifRefusSchema.optional().safeParse(motif);
@@ -195,6 +198,7 @@ export function appliquerValidation(
     const validation: Validation = {
       statut: choix,
       ...commun,
+      ...signature,
       ...(motifLu.data === undefined ? {} : { motif: motifLu.data }),
     };
     journaliserValidation(outputDir, validation);
@@ -237,6 +241,7 @@ export function appliquerValidation(
   const validation: Validation = {
     statut: choix,
     ...commun,
+    ...signature,
     fichiers: sorties.map((s) => s.relatif),
     ...(modifiee ? { decision_modifiee: decision } : {}),
   };

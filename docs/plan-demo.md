@@ -19,13 +19,13 @@
 
 ### Ce que l’interface fait
 
-- **Écran unique en trois colonnes**, avec le journal des décisions en pied d’écran :
+- **Écran unique** : un ruban horizontal des demandes, trois colonnes métier (client, code, agent), puis le journal des décisions en pied d’écran :
   1. la liste des demandes, filtrée sur « Démo guidée (6 cas) » par défaut (`cas-01`, `11`, `05`, `09`, `23`, `30`) ou « Tous les cas (30) » ;
-  2. « Ce que dit le client » (le ticket), puis « Ce que calcule le code » (les faits de `enrichir()`) ;
+  2. « Ce que dit le client » (le ticket), puis « Dossier client et commande » (les faits de `enrichir()`) ;
   3. la proposition de l’agent, avec Approuver, Modifier et Rejeter.
 - **Lecture dans l’ordre :** la demande et les faits précèdent toujours la proposition, y compris sur petit écran.
 - **Motif obligatoire** pour rejeter depuis l’interface.
-- **Rejouable :** « Rejouer la démo » remet l’état à zéro.
+- **Rejouable :** « Réinitialiser la démo » remet l’état à zéro, après confirmation.
 
 ### Ce que l’interface ne fait pas
 
@@ -45,6 +45,7 @@
 | Approbation d’une modification | Les fiches reflètent la décision finale ; `decisions.jsonl` garde la proposition initiale |
 | Trace de la modification | `decision_modifiee` dans `validations.jsonl`, seulement si un champ diffère réellement |
 | Rejet | `motif` tracé ; il reste optionnel dans le schéma pour `npm run decider` |
+| Validateur | Profil fictif choisi dans le bandeau et tracé dans `validations.jsonl` ; hors de la liste fermée `VALIDATEURS`, refus `422`. Optionnel, pour relire les anciens journaux et garder `npm run decider` |
 
 **Exception à la politique SAV : avertir et tracer.** Remplacer un `REFUS_HORS_POLITIQUE` par une prise en charge affiche un avertissement, sans bloquer, car [`docs/mission.md`](mission.md) réserve ces exceptions à l’humain. Un mouvement logistique refusé par `controlerDecision()` reste bloqué dans tous les cas.
 
@@ -69,7 +70,7 @@
 
 ---
 
-## 6. Découpage en 4 sous-étapes
+## 6. Découpage en sous-étapes
 
 Chaque sous-étape s’arrête pour validation. `npm run typecheck` et `npm test` doivent réussir à chaque fois.
 
@@ -78,6 +79,7 @@ Chaque sous-étape s’arrête pour validation. `npm run typecheck` et `npm test
 | **D1** | `CLAUDE.md`, ce plan, `src/schemas/journal.ts` et `src/validation/dispatchSimule.ts` | Motif et modification sont tracés, et les tests existants de `decider` passent sans changement |
 | **D2** | `data/demo/`, `src/demo/etat.ts`, `src/demo/presenter.ts` et `.gitignore` | Les 30 entrées sont conformes et la réinitialisation ne touche que `output/demo/` |
 | **D3** | `src/demo/serveur.ts`, `src/cli/demo.ts` et le script `demo` | Chaque route est testée en succès et en erreur, et une approbation hors règle est refusée |
-| **D4** | `src/demo/public/`, `README.md` et `docs/captures/` | La démo se rejoue en suivant le README et les captures sont prêtes |
+| **D4a** | `src/demo/public/` et `tests/demo-public.test.ts` | L’interface respecte la CSP et le parcours des 6 cas guidés est vérifié dans le navigateur |
+| **D4b** | `README.md`, `docs/methode.md` et `docs/captures/` | La démo se rejoue en suivant le README et les captures sont prêtes |
 
 **Limite des tests :** sans nouvelle dépendance, les clics dans le navigateur ne sont pas testés automatiquement. La logique reste donc côté serveur, et le README contient une courte vérification manuelle.

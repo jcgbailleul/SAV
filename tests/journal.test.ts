@@ -108,6 +108,11 @@ describe('ValidationSchema', () => {
   it('accepte une approbation et un refus', () => {
     expect(ValidationSchema.safeParse(accord).success).toBe(true);
     expect(ValidationSchema.safeParse(refus).success).toBe(true);
+    // Le validateur est un ajout : les entrées ci-dessus, sans lui, restent lisibles.
+    for (const entree of [accord, refus]) {
+      expect(ValidationSchema.parse({ ...entree, validateur: 'Ancien profil' })).toMatchObject({ validateur: 'Ancien profil' });
+      expect(ValidationSchema.safeParse({ ...entree, validateur: '' }).success).toBe(false);
+    }
   });
 
   const { decision } = accepte;

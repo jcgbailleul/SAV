@@ -6,7 +6,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { RACINE_PROJET } from '../config.ts';
 import { chargerReferentiel } from '../data/loader.ts';
-import { MotifRefusSchema } from '../schemas/journal.ts';
+import { MotifRefusSchema, VALIDATEURS } from '../schemas/journal.ts';
 import {
   appliquerValidation,
   controlerModification,
@@ -53,8 +53,10 @@ const CorpsVideSchema = z.strictObject({});
 const CorpsModificationsSchema = z.strictObject({
   modifications: z.record(z.string(), z.unknown()).optional(),
 });
-const CorpsRejetSchema = z.strictObject({ motif: z.unknown().optional() });
-const MotifSchema = z.object({ motif: MotifRefusSchema });
+const CorpsApprobationSchema = CorpsModificationsSchema.extend({ validateur: z.unknown().optional() });
+const CorpsRejetSchema = z.strictObject({ motif: z.unknown().optional(), validateur: z.unknown().optional() });
+const ValidateurSchema = z.object({ validateur: z.enum(VALIDATEURS).optional() });
+const RejetSchema = z.object({ motif: MotifRefusSchema, ...ValidateurSchema.shape });
 
 const TYPES_FR: Readonly<Record<string, string>> = {
   string: 'texte attendu',
@@ -252,17 +254,19 @@ async function traiterCas(
   if (action === 'rejeter') {
     const corps = await lireCorps(requete, CorpsRejetSchema);
     // Le schéma du journal laisse le motif optionnel ; l'interface, elle, l'exige.
-    return enFile(() => decider(chemins, casId, 'REJECTED', () => exigerSaisie(MotifSchema, corps)));
+    return enFile(() => decider(chemins, casId, 'REJECTED', () => exigerSaisie(RejetSchema, corps)));
   }
 
-  const { modifications = {} } = await lireCorps(requete, CorpsModificationsSchema);
   if (action === 'approuver') {
+    const { modifications = {}, validateur } = await lireCorps(requete, CorpsApprobationSchema);
     return enFile(() =>
       decider(chemins, casId, 'APPROVED', () => ({
+        ...exigerSaisie(ValidateurSchema, { validateur }),
         modifications: exigerSaisie(ModificationsSchema, modifications),
       })),
     );
   }
+  const { modifications = {} } = await lireCorps(requete, CorpsModificationsSchema);
   const saisie = validerSaisie(ModificationsSchema, modifications);
   if (!saisie.valide) return json({ valide: false, erreurs: saisie.erreurs, avertissements: [] });
   const { erreurs, avertissements } = controlerModification(proposition.decision, saisie.donnees, ticket, faits);

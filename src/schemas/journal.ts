@@ -73,11 +73,16 @@ export const EntreeJournalSchema = z.discriminatedUnion('statut', [
 export type EntreeJournal = z.infer<typeof EntreeJournalSchema>;
 export type EntreeAcceptee = Extract<EntreeJournal, { statut: 'accepte' }>;
 
+/** Profils fictifs autorisés à valider dans l'interface ; liste fermée, contrôlée par le serveur de la démo. */
+export const VALIDATEURS = ['Camille Laurent (SAV)', 'Thomas Mercier (Superviseur)'] as const;
+
 const communValidation = {
   horodatage: z.iso.datetime(),
   cas_id: CasIdSchema,
   /** Avec `cas_id`, désigne l'entrée de decisions.jsonl examinée. */
   execution_id: z.uuid(),
+  /** Optionnel : absent des anciens journaux et de `npm run decider`. Texte libre ici, pour relire un profil retiré de la liste. */
+  validateur: z.string().trim().min(1).max(100).optional(),
 };
 
 /** Motif d'un refus humain ; optionnel au journal, car `npm run decider` n'en demande pas. */

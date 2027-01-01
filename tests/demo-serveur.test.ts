@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHEMINS_DEMO, initialiserDemo } from '../src/demo/etat.ts';
 import { demarrerServeur, TAILLE_MAX_CORPS } from '../src/demo/serveur.ts';
 import type { ServeurDemo } from '../src/demo/serveur.ts';
+import { VALIDATEURS } from '../src/schemas/journal.ts';
 import { AVERTISSEMENT_EXCEPTION } from '../src/validation/dispatchSimule.ts';
 
 let racine: string;
@@ -506,6 +507,47 @@ describe('POST /api/cas/:id/rejeter', () => {
   ])('exige un motif valide : %s', async (_nom, corps, erreur) => {
     expect(await poster('/api/cas/cas-05/rejeter', corps)).toEqual({ statut: 422, json: { erreurs: [erreur] } });
     rienEcrit();
+  });
+});
+
+describe('validateur', () => {
+  const [conseiller, superviseur] = VALIDATEURS;
+
+  it('est tracé au journal, à l’approbation comme au rejet, mais pas dans les fiches', async () => {
+    const approbation = await poster('/api/cas/cas-01/approuver', { validateur: conseiller });
+    expect(approbation.statut).toBe(200);
+    expect(approbation.json.validation.validateur).toBe(conseiller);
+    expect(approbation.json.dossier.fiches.email).not.toHaveProperty('validateur');
+    const rejet = await poster('/api/cas/cas-05/rejeter', { motif: 'Ton à revoir', validateur: superviseur });
+    expect(rejet.statut).toBe(200);
+    const { journal } = await lireEtat();
+    expect(journal.map((v: { validateur: string }) => v.validateur)).toEqual([conseiller, superviseur]);
+  });
+
+  it('reste absent du journal s’il n’est pas fourni', async () => {
+    const { statut, json } = await poster('/api/cas/cas-01/approuver', {});
+    expect(statut).toBe(200);
+    expect(json.validation).not.toHaveProperty('validateur');
+  });
+
+  it.each(['Inconnu', '', ` ${conseiller}`, conseiller.toLowerCase(), null, 12, [conseiller]])(
+    'est refusé en français hors de la liste fermée, sans rien écrire : %j',
+    async (validateur) => {
+      const refus = {
+        statut: 422,
+        json: { erreurs: [`validateur : valeur invalide, attendu : ${VALIDATEURS.join(', ')}`] },
+      };
+      expect(await poster('/api/cas/cas-01/approuver', { validateur })).toEqual(refus);
+      expect(await poster('/api/cas/cas-01/rejeter', { motif: 'Non', validateur })).toEqual(refus);
+      rienEcrit();
+    },
+  );
+
+  it('n’est pas attendu par le contrôle préalable', async () => {
+    expect(await poster('/api/cas/cas-01/controler', { validateur: conseiller })).toEqual({
+      statut: 400,
+      json: { erreurs: ['champ non autorisé : validateur'] },
+    });
   });
 });
 

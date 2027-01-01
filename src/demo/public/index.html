@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SAV Agent : validation humaine (démo locale)</title>
+    <link rel="stylesheet" href="/app.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="bandeau">
+      <div>
+        <h1>SAV Agent : validation humaine</h1>
+        <p>
+          Démo locale · données 100 % fictives · <strong id="source">décisions figées</strong> · aucun appel LLM ·
+          aucun envoi réel
+        </p>
+      </div>
+      <div class="reglages">
+        <label for="validateur">Validateur</label>
+        <select id="validateur">
+          <option>Camille Laurent (SAV)</option>
+          <option>Thomas Mercier (Superviseur)</option>
+        </select>
+        <button type="button" id="reinitialiser" disabled>Réinitialiser la démo</button>
+      </div>
+    </header>
+
+    <div id="erreur-globale" class="message bloquant" role="alert" hidden>
+      <h2 id="erreur-globale-titre"></h2>
+      <ul id="erreur-globale-liste"></ul>
+      <button type="button" id="recharger">Réessayer</button>
+    </div>
+
+    <main class="ecran">
+      <section class="ruban" aria-labelledby="titre-file">
+        <h2 id="titre-file" class="lecteur-seul">Demandes</h2>
+        <div class="barre">
+          <div class="filtres" role="group" aria-label="Filtrer les demandes">
+            <button type="button" id="filtre-guide" aria-pressed="true">Démo guidée (6 cas)</button>
+            <button type="button" id="filtre-tous" aria-pressed="false">Tous les cas (30)</button>
+          </div>
+          <p id="compteurs" class="compteurs" aria-live="polite"></p>
+        </div>
+        <div class="defilement">
+          <button type="button" id="ruban-precedent" class="fleche" aria-label="Demandes précédentes" hidden>‹</button>
+          <ol id="file" class="file"></ol>
+          <button type="button" id="ruban-suivant" class="fleche" aria-label="Demandes suivantes" hidden>›</button>
+        </div>
+      </section>
+
+      <section class="dossier" id="colonne-dossier" aria-labelledby="titre-dossier">
+        <h2 id="titre-dossier" class="lecteur-seul">Dossier</h2>
+        <section class="colonne" id="colonne-client" aria-labelledby="titre-client">
+          <h3 id="titre-client">Ce que dit le client</h3>
+          <dl id="ticket-entetes" class="faits"></dl>
+          <p id="ticket-corps" class="corps"></p>
+        </section>
+        <section class="colonne" id="colonne-code" aria-labelledby="titre-code">
+          <h3 id="titre-code">Dossier client et commande</h3>
+          <div id="faits"></div>
+        </section>
+      </section>
+
+      <section class="colonne" id="colonne-proposition" aria-labelledby="titre-proposition">
+        <h2 id="titre-proposition" tabindex="-1">Proposition de l’agent</h2>
+        <p class="action-proposee">
+          <strong id="action-proposee"></strong>
+          <span id="action-proposee-code" class="code"></span>
+        </p>
+        <dl id="proposition" class="faits"></dl>
+        <p id="proposition-origine" class="discret"></p>
+
+        <div id="erreurs-cas" class="message bloquant" role="alert" hidden>
+          <h3 id="erreurs-cas-titre"></h3>
+          <ul id="erreurs-cas-liste"></ul>
+        </div>
+
+        <div id="decision-prise" class="trace" hidden></div>
+
+        <div id="decision" class="decision">
+          <h3>Votre décision</h3>
+          <div id="actions" class="actions">
+            <button type="button" id="approuver" class="principal">Approuver</button>
+            <button type="button" id="ouvrir-modification">Modifier…</button>
+            <button type="button" id="ouvrir-rejet">Rejeter…</button>
+          </div>
+
+          <form id="form-modification" novalidate hidden>
+            <fieldset id="champs-modification">
+              <legend>Modifier et approuver</legend>
+              <label for="champ-categorie">Catégorie</label>
+              <select id="champ-categorie" name="categorie">
+                <option value="SAV_PANNE">Panne</option>
+                <option value="RETRACTATION">Rétractation</option>
+                <option value="LIVRAISON">Livraison</option>
+                <option value="DEMANDE_INFO">Demande d’information</option>
+                <option value="RECLAMATION">Réclamation</option>
+                <option value="A_QUALIFIER">À qualifier</option>
+              </select>
+              <label for="champ-mecontentement">Mécontentement</label>
+              <select id="champ-mecontentement" name="niveau_mecontentement">
+                <option value="faible">Faible</option>
+                <option value="moyen">Moyen</option>
+                <option value="eleve">Élevé</option>
+              </select>
+              <label for="champ-action">Action</label>
+              <select id="champ-action" name="type_action">
+                <option value="PRISE_EN_CHARGE_GARANTIE">Prise en charge sous garantie</option>
+                <option value="PROCEDURE_RETRACTATION">Procédure de rétractation</option>
+                <option value="PRISE_EN_CHARGE_LIVRAISON">Prise en charge livraison</option>
+                <option value="REPONSE_INFORMATION">Réponse d’information</option>
+                <option value="ESCALADE_RECLAMATION">Escalade de la réclamation</option>
+                <option value="REFUS_HORS_POLITIQUE">Refus hors politique</option>
+                <option value="DEMANDE_PRECISIONS">Demande de précisions</option>
+                <option value="CLASSEMENT_SANS_SUITE">Classement sans suite</option>
+                <option value="INFORMATION_DOUBLON">Information de doublon</option>
+              </select>
+              <label class="case">
+                <input type="checkbox" id="champ-logistique" name="suggestion_logistique">
+                Suggestion logistique
+              </label>
+              <label for="champ-justification">Justification</label>
+              <textarea
+                id="champ-justification"
+                name="justification"
+                rows="5"
+                maxlength="500"
+                aria-describedby="compteur-justification"
+              ></textarea>
+              <p id="compteur-justification" class="discret"></p>
+            </fieldset>
+
+            <div class="verdict">
+              <p id="controle-etat" class="discret" role="status"></p>
+              <div id="controle-avertissements" class="message avertissement" role="status" hidden>
+                <h3>Avertissement, non bloquant</h3>
+                <ul id="controle-avertissements-liste"></ul>
+              </div>
+              <div id="controle-erreurs" class="message bloquant" role="status" hidden>
+                <h3 id="controle-erreurs-titre"></h3>
+                <ul id="controle-erreurs-liste"></ul>
+                <button type="button" id="reessayer-controle">Réessayer le contrôle</button>
+              </div>
+              <div class="actions">
+                <button type="submit" id="soumettre-modification" class="principal">Modifier et approuver</button>
+                <button type="button" id="annuler-modification">Annuler</button>
+              </div>
+            </div>
+          </form>
+
+          <form id="form-rejet" novalidate hidden>
+            <fieldset id="champs-rejet">
+              <legend>Rejeter la proposition</legend>
+              <label for="champ-motif">Motif (obligatoire)</label>
+              <textarea
+                id="champ-motif"
+                name="motif"
+                rows="4"
+                maxlength="500"
+                required
+                aria-describedby="compteur-motif"
+              ></textarea>
+              <p id="compteur-motif" class="discret"></p>
+            </fieldset>
+            <div class="actions">
+              <button type="submit" id="soumettre-rejet" class="danger">Rejeter</button>
+              <button type="button" id="annuler-rejet">Annuler</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="journal" aria-labelledby="titre-journal">
+      <h2 id="titre-journal">Journal des actions simulées</h2>
+      <p id="journal-vide" class="discret">Aucune décision pour l’instant.</p>
+      <ol id="journal" aria-live="polite"></ol>
+    </footer>
+
+    <dialog id="confirmation" aria-labelledby="confirmation-titre">
+      <form method="dialog">
+        <h2 id="confirmation-titre">Réinitialiser la démo ?</h2>
+        <p>Toutes les décisions, les fiches simulées et les saisies en cours seront effacées.</p>
+        <div class="actions">
+          <button value="annuler">Annuler</button>
+          <button value="confirmer" class="danger">Réinitialiser</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
