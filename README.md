@@ -19,6 +19,36 @@ cas/*.txt → enrichir → LLM → Zod + contrôle → decisions.jsonl → decid
 | Phase 3 | v1 en ligne de commande, 7 étapes sur 7 ([plan](docs/plan-v1.md)) | Terminée |
 | Phase 4 | v2 : calibration et stabilité, 4 étapes sur 4, A1 à A4 ([plan](docs/plan-v2.md)) | Terminée, `v2 retenue` |
 | `v2.1` | Lot hors échantillon de 15 cas, option `--lot` et prompt v2 par défaut ([règle de décision](docs/plan-hors-echantillon.md)) | Mesuré en live, `généralisation confirmée` |
+| Démo web | Interface locale de validation humaine, D1 à D4b ([plan](docs/plan-demo.md)) | Livrée après `v2.1` |
+
+### Démo web locale
+
+Un poste de tri pour voir, en 2 minutes, comment un humain garde la décision finale. Après l’[installation](#installation-locale) :
+
+```bash
+npm run demo
+```
+
+Puis ouvrir <http://127.0.0.1:3000>. Aucune clé API ni fichier `.env` n’est nécessaire.
+
+![Poste de tri : la demande du client, son dossier et la proposition de l’agent pour le cas-01](docs/captures/demo-poste-tri.png)
+
+- **Aucun appel au modèle :** la démo rejoue les décisions v2 enregistrées en live, figées dans [`data/demo/`](data/demo/).
+- **Aucun envoi réel :** les données sont fictives et les fiches simulées restent dans `output/demo/`, à part des autres sorties.
+- **Le code contrôle, l’humain décide :** il approuve, modifie ou rejette avec un motif. Chaque décision est tracée au journal.
+
+| Exception à la politique : avertir et tracer | Doublon d’expédition : bloquer |
+| :---: | :---: |
+| ![Avertissement non bloquant sur le cas-11, dont le refus devient une prise en charge](docs/captures/demo-avertissement.png) | ![Refus 422 sur le cas-30, dont le remplacement est déjà expédié](docs/captures/demo-blocage-doublon.png) |
+
+**Vérification manuelle :**
+
+1. `cas-01` : cliquer sur « Approuver ». Le journal affiche la décision et les deux fiches simulées.
+2. `cas-11` : cliquer sur « Modifier… », puis choisir la catégorie « Panne » et l’action « Prise en charge sous garantie ». Un avertissement non bloquant apparaît.
+3. `cas-30` : cliquer sur « Modifier… », cocher « Suggestion logistique », puis cliquer sur « Modifier et approuver ». Le serveur refuse (`422`) et affiche ses motifs.
+4. Cliquer sur « Réinitialiser la démo » et confirmer : les 6 cas repassent en attente.
+
+Le code de l’interface est dans [`src/demo/`](src/demo/). Si le port 3000 est pris, utiliser `npm run demo -- --port 3001`.
 
 ### Résultats mesurés en `--live`
 
@@ -40,7 +70,7 @@ La v2 ne change qu’une chose dans le jugement de l’agent : la définition de
 - **3 gains :** `cas-05`, `cas-06` et `cas-17`, tous des incidents de livraison ou d’expédition.
 - **1 régression :** `cas-13`, exact en v1 et sous-estimé aux 3 passages v2.
 
-Le code est couvert par 346 tests Vitest, tous réussis (312 au tag `v2.0`).
+Le code est couvert par 556 tests Vitest, tous réussis (346 au tag `v2.1`, 312 au tag `v2.0`).
 
 **Limites honnêtes :**
 
@@ -64,7 +94,7 @@ Dans le cas d’une demande de SAV, elle doit rechercher manuellement les inform
 - **Enrichir** chaque demande par du code, à partir de [`data/referentiel/`](data/referentiel/) : client, commande, délai de rétractation, garantie, références connues ou non, taux de SAV du produit, dossiers antérieurs et doublons. Les délais partent de la date du ticket, jamais de la date système.
 - **Classer** la demande selon [`docs/categories.md`](docs/categories.md), évaluer le niveau de mécontentement et signaler les informations manquantes.
 - **Proposer** un type d’action et indiquer si un mouvement logistique est utile, avec une courte justification.
-- **Journaliser** chaque décision ou rejet, puis attendre une validation humaine (simulée en ligne de commande).
+- **Journaliser** chaque décision ou rejet, puis attendre une validation humaine, en ligne de commande ou dans la [démo web locale](#démo-web-locale).
 
 L’agent ne rédige pas encore les réponses aux clients : voir la [feuille de route](#feuille-de-route).
 
@@ -80,12 +110,12 @@ Les permissions détaillées et les garde-fous d’exécution sont formalisés d
 
 | Garde-fou | Effet |
 | :--- | :--- |
-| `AGENT_ENABLED=false` | Kill switch : interrompt les 6 commandes de l’agent, même en `--mock` |
+| `AGENT_ENABLED=false` | Kill switch : interrompt les 7 commandes du projet, démo comprise, même en `--mock` |
 | `--mock` | Réponses fixes, sans clé API ni appel réseau, à 0 € |
 | `MAX_BATCH_COST_EUR` | Bloque tout nouvel appel au modèle une fois le plafond de coût atteint (0,60 € prévu), tous passages confondus |
 | `MAX_RETRIES=2` | Borne les tentatives par cas ; au-delà, le rejet est journalisé |
 | Schéma Zod strict | Toute sortie non conforme est rejetée et journalisée |
-| Validation humaine | Rien n’est écrit dans `output/emails/` ni `output/logistique/` sans `--approuver` |
+| Validation humaine | Aucune fiche e-mail ou logistique n’est écrite sans approbation (`--approuver` ou bouton de la démo) |
 | Idempotence | Une nouvelle décision sur un cas déjà approuvé est refusée |
 
 ## Installation locale
@@ -144,6 +174,7 @@ Les permissions détaillées et les garde-fous d’exécution sont formalisés d
 | | Utilise l’ancien prompt v1 | `npm run traiter -- cas-01 --mock --prompt v1` |
 | `decider` | Approuve une décision journalisée | `npm run decider -- cas-01 --approuver` |
 | | Refuse une décision journalisée | `npm run decider -- cas-01 --refuser` |
+| `demo` | Ouvre l’interface locale de validation, sans clé API | `npm run demo` |
 | `evaluer` | Teste le harnais hors réseau | `npm run evaluer -- --mock` |
 | | Mesure le modèle réel (payant) | `npm run evaluer -- --live --prompt v2` |
 | | Mesure la stabilité sur N passages (payant en `--live`) | `npm run evaluer -- --live --prompt v2 --passages 3` |
@@ -210,6 +241,7 @@ Pour que ce lot reste utile, ses réponses attendues ne doivent pas servir à mo
 | [`docs/plan-v1.md`](docs/plan-v1.md) | Plan d’implémentation v1 figé en 7 sous-objectifs (CLI mesurée, garde-fous et passage v2) |
 | [`docs/plan-v2.md`](docs/plan-v2.md) | Plan v2 en 4 étapes (A1 à A4) et règle d’arbitrage fixée avant la mesure |
 | [`docs/plan-hors-echantillon.md`](docs/plan-hors-echantillon.md) | Protocole et règle de décision de la mesure hors échantillon, fixés avant tout appel live |
+| [`docs/plan-demo.md`](docs/plan-demo.md) | Plan de la démo web locale : périmètre, règles de validation, isolation et sécurité |
 | [`docs/methode.md`](docs/methode.md) | Aide-mémoire : méthode suivie de A à Z, commandes et leçons retenues |
 | [`resultats/v1.md`](resultats/v1.md) | Rapport live v1 : scores, critères éliminatoires et causes racines des 8 écarts |
 | [`resultats/v2.md`](resultats/v2.md) | Rapport live v2 : 3 passages, causes racines des 6 écarts, comparaison avec la v1 et verdict |
@@ -232,10 +264,11 @@ Pour que ce lot reste utile, ses réponses attendues ne doivent pas servir à mo
 - la mesure live de la v1 et de la v2 sur ce lot, avec des prompts inchangés ;
 - le prompt v2 utilisé par défaut.
 
+**Livré après `v2.1` :** la [démo web locale](#démo-web-locale) de validation humaine.
+
 **Suites possibles, non encore développées :**
 
 - **Lot plus difficile :** des tickets plus ambigus, pour trouver les limites de la v2.
 - **Seconde tentative :** transmettre au modèle le motif d’erreur Zod de la première.
 - **Brouillons d’e-mails clients :** rédaction encadrée, toujours soumise à approbation humaine.
 - **Fiche logistique :** quantités précisées pour chaque ligne d’article.
-- **Interface de validation humaine :** version légère, si le besoin se confirme.

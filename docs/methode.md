@@ -5,6 +5,7 @@
 > **Résultat de référence mesuré (`v2.0` live, 3 passages) :** **98,8 / 100** à chaque passage (seuil : 85, écart 0), **0 critère éliminatoire**, **312 tests au vert**, **0,084 €** pour 90 cas (0,028 € par passage), **891 ms** de latence moyenne (p95 : 1 110 / 1 455 / 1 148 ms)  
 > **Rappel `v1.0` (live, 1 passage) :** **98,4 / 100** (seuil : 85), **0 critère éliminatoire**, **253 tests au vert**, **0,026 €** pour 30 cas, **856 ms** de latence moyenne (p95 : 1 108 ms)  
 > **Ajouts de la `v2.1` :** lot hors échantillon de 15 cas, option `--lot`, prompt v2 par défaut, **346 tests au vert**, **100 / 100** en live sur 3 passages (v1 : 99,33), `généralisation confirmée`  
+> **Ajout après la `v2.1` :** démo web locale de validation humaine (`npm run demo`), **556 tests au vert**, 0 nouvelle dépendance  
 > **Principe directeur :** *« Le code calcule, le modèle juge, la grille décide. »*
 
 ---
@@ -27,6 +28,7 @@
 | **Étape A3 — Multi-passages & mesure live** | `--passages`, `--execution-ids`, rapport de stabilité, `resultats/v2.md` | 295/295 tests, **98,8 / 100** sur 3 passages (écart 0), 0 éliminatoire, 0,083609 € |
 | **Étape A4 — Analyse, verdict & clôture v2** | 6 causes racines et verdict dans `resultats/v2.md`, `analyse-v2.test.ts`, fusion `--no-ff`, tag `v2.0` | 312/312 tests, **`v2 retenue`** |
 | **`v2.1` — Lot hors échantillon** | `cas-hors-echantillon/` (15 cas), option `--lot` sur `evaluer` | 346/346 tests, live sur 3 passages : v2 **100 / 100**, v1 99,33, 0 éliminatoire, 0,080254 € |
+| **D1 → D4 — Démo web locale** | `src/demo/`, `data/demo/`, CLI `demo`, 3 captures dans `docs/captures/` | 556/556 tests, parcours vérifié dans le navigateur, 0 dépendance ajoutée |
 
 ---
 
@@ -292,21 +294,46 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 * **Lot préservé :** les erreurs de la v1 n’ont pas été analysées.
 * **Prompt par défaut :** après ces verdicts, `PROMPT_VERSION` passe de `v1` à `v2` dans `src/agent/prompt.ts`. La v1 reste accessible avec `--prompt v1`.
 
+### Démo web locale — Interface de validation humaine (D1 → D4)
+* **But :** montrer sans réseau ni clé API qu’un humain garde la décision finale. Plan et règles dans [`docs/plan-demo.md`](plan-demo.md).
+
+| Étape | Livrable |
+| :---: | :--- |
+| **D1** | Cadrage, puis motif de rejet et `decision_modifiee` dans le journal de validation |
+| **D2** | 30 décisions live v2 figées dans `data/demo/decisions-v2.jsonl`, état isolé dans `output/demo/` |
+| **D3** | Serveur et API (`src/demo/serveur.ts`), commande `npm run demo` |
+| **D4a** | Interface (`src/demo/public/`), choix du validateur tracé au journal |
+| **D4b** | Captures dans `docs/captures/` et documentation |
+
+* **Architecture :** `node:http` et HTML/CSS/JS vanilla, **0 nouvelle dépendance**. L’interface affiche et transmet ; le serveur contrôle et écrit avec `appliquerValidation()`, comme `npm run decider`.
+* **Sécurité :**
+  * écoute sur `127.0.0.1` uniquement, avec contrôle des en-têtes `Host` et `Origin` ;
+  * CSP stricte, aucune ressource externe, textes insérés avec `textContent` ;
+  * corps limité à 16 Ko, mutations exécutées une par une, `VALIDATEURS` en liste fermée (`422` sinon). Le validateur est un profil fictif, pas une authentification.
+* **Isolation :** la démo ignore `CAS_DIR` et `OUTPUT_DIR`, n’écrit que dans `output/demo/` et n’importe jamais `src/llm/`, même indirectement. Des tests le vérifient.
+* **Arbitrage « Option 1 » (avertir et tracer) :** remplacer un `REFUS_HORS_POLITIQUE` par une prise en charge affiche un avertissement sans bloquer, car `docs/mission.md` réserve ces exceptions à l’humain. `controlerDecision()` reste inchangé, donc les mesures v1 et v2 restent comparables.
+* **Limite assumée :** reclasser une rétractation hors délai (`cas-11`) en panne sous garantie lève aussi le blocage logistique. Seuls l’avertissement et la trace couvrent ce cas.
+* **Apports de la vérification dans le navigateur :**
+  * le parcours réel `cas-01` → `cas-11` → `cas-30` a été rejoué de bout en bout sous la CSP, ce que les tests ne font pas : ils ne simulent aucun clic ;
+  * à 1440×900, le dossier client et le formulaire dépassent la hauteur de leur colonne : l’avertissement et les boutons restent visibles parce qu’ils sont fixés en bas ;
+  * sur `cas-30`, les deux motifs du `422` s’affichent ensemble, à côté du dossier `SAV-2026-131` qui les explique ;
+  * la console ne montre aucune erreur JavaScript, seulement deux lignes réseau : le `422` volontaire et un `404` sur `/favicon.ico`, demandé d’office par Chrome.
+* **Preuve obtenue :** **556/556 tests** et 3 captures prises sur un état temporaire, sans toucher à `output/`.
+
 ### Pistes ultérieures (post-v2)
 * **Lot plus difficile :** des tickets plus ambigus, pour trouver les limites de la v2, qui ne fait aucune erreur sur le lot hors échantillon.
 * **Seconde tentative enrichie :** réinjecter le motif d’erreur Zod ou du post-contrôle au 2e essai, au lieu de renvoyer un prompt identique.
 * **Brouillons d’e-mails clients :** toujours bloqués derrière `decider --approuver`.
 * **Fiche logistique :** quantités par ligne d’article.
-* **Interface légère de validation humaine :** si le volume le justifie.
 
 ---
 
-## Synthèse des commandes CLI (projet de référence `v2.1`)
+## Synthèse des commandes CLI (projet de référence `v2.1` et démo web)
 
 | Commande | Rôle |
 | :--- | :--- |
 | `npm run typecheck` | Vérification TypeScript stricte (`tsc --noEmit`) |
-| `npm test` | Exécution des 346 tests Vitest (hors réseau, `0 €`) |
+| `npm test` | Exécution des 556 tests Vitest (hors réseau, `0 €`) |
 | `npm run list -- --mock` | Valide la config, le référentiel et liste les 30 cas |
 | `echo '...' \| npm run valider -- cas-01` | Teste la validation Zod et la journalisation des rejets |
 | `npm run enrichir -- cas-12` | Affiche les `FaitsEnrichis` déterministes en JSON (0 appel LLM) |
@@ -314,6 +341,7 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 | `npm run traiter -- tous --mock` | Traite les 30 cas sous un même `execution_id` et un budget partagé |
 | `npm run traiter -- cas-01 --mock --prompt v1` | Utilise `prompts/v1.md` ; sans `--prompt`, la version par défaut est `v2` (même règle pour `evaluer`) |
 | `npm run decider -- cas-01 --approuver` | Trace `APPROVED` (ou `--refuser`) et génère les fiches simulées (idempotent) |
+| `npm run demo` | Ouvre l’interface locale de validation sur `http://127.0.0.1:3000` (`--port <N>` pour changer) ; état dans `output/demo/`, `0 €` |
 | `npm run evaluer -- --mock` | Évalue le pipeline en mock (`output/logs/evaluation-mock.md`) |
 | `npm run evaluer -- --live` | Rejoue les 30 cas en live avec le prompt `v2` et génère `resultats/v2.md` ; refuse de démarrer si ce rapport existe |
 | `npm run evaluer -- --live --prompt v2 --passages 3` | Enchaîne 3 passages sous un budget partagé et génère `resultats/v2.md` (même refus d’écrasement) ; s’arrête sans rapport si le plafond de coût est atteint |

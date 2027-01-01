@@ -1,6 +1,7 @@
 # Plan d’implémentation — interface locale de validation (démo)
 
 > **Plan validé le 1er janvier 2027**, après la version `v2.1`.
+> **Statut : livré** le 1er janvier 2027, étapes D1 à D4b.
 > **Objectif :** montrer en 2 minutes, sans réseau ni clé API, qu’un humain garde la décision finale sur chaque proposition de l’agent.
 
 ---
@@ -74,12 +75,12 @@
 
 Chaque sous-étape s’arrête pour validation. `npm run typecheck` et `npm test` doivent réussir à chaque fois.
 
-| Étape | Contenu | Fait quand |
-| :---: | :--- | :--- |
-| **D1** | `CLAUDE.md`, ce plan, `src/schemas/journal.ts` et `src/validation/dispatchSimule.ts` | Motif et modification sont tracés, et les tests existants de `decider` passent sans changement |
-| **D2** | `data/demo/`, `src/demo/etat.ts`, `src/demo/presenter.ts` et `.gitignore` | Les 30 entrées sont conformes et la réinitialisation ne touche que `output/demo/` |
-| **D3** | `src/demo/serveur.ts`, `src/cli/demo.ts` et le script `demo` | Chaque route est testée en succès et en erreur, et une approbation hors règle est refusée |
-| **D4a** | `src/demo/public/` et `tests/demo-public.test.ts` | L’interface respecte la CSP et le parcours des 6 cas guidés est vérifié dans le navigateur |
-| **D4b** | `README.md`, `docs/methode.md` et `docs/captures/` | La démo se rejoue en suivant le README et les captures sont prêtes |
+| Étape | Contenu | Fait quand | Statut |
+| :---: | :--- | :--- | :---: |
+| **D1** | `CLAUDE.md`, ce plan, `src/schemas/journal.ts` et `src/validation/dispatchSimule.ts` | Motif et modification sont tracés, et les tests existants de `decider` passent sans changement | Livré |
+| **D2** | `data/demo/`, `src/demo/etat.ts`, `src/demo/presenter.ts` et `.gitignore` | Les 30 entrées sont conformes et la réinitialisation ne touche que `output/demo/` | Livré |
+| **D3** | `src/demo/serveur.ts`, `src/cli/demo.ts` et le script `demo` | Chaque route est testée en succès et en erreur, et une approbation hors règle est refusée | Livré |
+| **D4a** | `src/demo/public/` et `tests/demo-public.test.ts` | L’interface respecte la CSP et le parcours des 6 cas guidés est vérifié dans le navigateur | Livré |
+| **D4b** | `README.md`, `docs/methode.md`, `docs/plan-demo.md` et `docs/captures/` | La démo se rejoue en suivant le README et les captures sont prêtes | Livré |
 
 **Limite des tests :** sans nouvelle dépendance, les clics dans le navigateur ne sont pas testés automatiquement. La logique reste donc côté serveur, et le README contient une courte vérification manuelle.
