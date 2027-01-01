@@ -11,7 +11,7 @@ Effectue un **audit complet en lecture seule** du dépôt avant commit.
 
 1. **État Git et fichiers figés**
    - Exécute `git status --short`, `git diff --name-only` et `git diff --cached --name-only`.
-   - **ÉCHEC** si un fichier modifié ou supprimé se trouve dans `cas/`, `data/referentiel/` ou `docs/grille-evaluation.md`.
+   - **ÉCHEC** si un fichier modifié ou supprimé se trouve dans `cas/`, `cas-hors-echantillon/`, `data/referentiel/` ou `docs/grille-evaluation.md`.
 
 2. **Secrets et hygiène dépôt public**
    - Vérifie qu’aucun fichier `.env` (hors `.env.example`) ni `.claude/settings.local.json` n’est suivi ou stagé.
@@ -34,9 +34,9 @@ Affiche un tableau récapitulatif :
 
 | Contrôle | Statut | Détail |
 | :--- | :---: | :--- |
-| Fichiers figés (`cas/`, `data/referentiel/`, grille) | PASS / FAIL | ... |
+| Fichiers figés (`cas/`, `cas-hors-echantillon/`, `data/referentiel/`, grille) | PASS / FAIL | ... |
 | Secrets & hygiène dépôt public | PASS / FAIL | ... |
-| Isolation `cas/attendus.json` | PASS / FAIL | ... |
+| Isolation des `attendus.json` | PASS / FAIL | ... |
 | Déterminisme des dates | PASS / FAIL | ... |
 | Typecheck (`tsc --noEmit`) | PASS / FAIL | ... |
 | Tests (`vitest run`) | PASS / FAIL | ... |

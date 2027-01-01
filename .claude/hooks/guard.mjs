@@ -17,7 +17,7 @@ if (tool === 'Edit' || tool === 'Write') {
   const path = String(input.file_path || '').replace(/\\/g, '/');
   const protectedPatterns = [
     /(^|\/)\.env($|\.(?!example$))/,
-    /(^|\/)cas\//,
+    /(^|\/)cas(-hors-echantillon)?\//,
     /(^|\/)data\/referentiel\//,
     /(^|\/)docs\/grille-evaluation\.md$/,
   ];
@@ -32,8 +32,8 @@ if (tool === 'Bash') {
   if (/(^|\s)\.env(\s|$|\.(?!example\b))/.test(cmd)) {
     block('Accès aux fichiers .env interdit via Bash.');
   }
-  if (/(>|>>|\brm\b|\bmv\b|\bcp\b|\bsed\s+-i\b).*(cas\/|data\/referentiel\/|docs\/grille-evaluation\.md)/.test(cmd)) {
-    block('Écriture/suppression interdite dans cas/, data/referentiel/ ou docs/grille-evaluation.md.');
+  if (/(>|>>|\brm\b|\bmv\b|\bcp\b|\bsed\s+-i\b).*(cas\/|cas-hors-echantillon\b|data\/referentiel\/|docs\/grille-evaluation\.md)/.test(cmd)) {
+    block('Écriture/suppression interdite dans cas/, cas-hors-echantillon/, data/referentiel/ ou docs/grille-evaluation.md.');
   }
 }
 

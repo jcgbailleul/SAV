@@ -10,6 +10,8 @@
       "Write(./.env.*)",
       "Edit(./cas/**)",
       "Write(./cas/**)",
+      "Read(./cas-hors-echantillon/attendus.json)",
+      "Edit(./cas-hors-echantillon/**)",
       "Edit(./data/referentiel/**)",
       "Write(./data/referentiel/**)",
       "Edit(./docs/grille-evaluation.md)",
@@ -63,7 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"console.log('Rappel projet SAV Agent v1 : lire docs/plan-v1.md et docs/mission.md. Ne jamais modifier cas/, data/referentiel/ ou docs/grille-evaluation.md. Ne jamais lire cas/attendus.json pour concevoir prompts/ ou src/enrichissement/.')\""
+            "command": "node -e \"console.log('Rappel projet SAV Agent v1 : lire docs/plan-v1.md et docs/mission.md. Ne jamais modifier cas/, cas-hors-echantillon/, data/referentiel/ ou docs/grille-evaluation.md. Ne jamais lire cas/attendus.json pour concevoir prompts/ ou src/enrichissement/. Ne jamais lire cas-hors-echantillon/attendus.json.')\""
           }
         ]
       }

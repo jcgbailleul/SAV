@@ -20,12 +20,13 @@ Lis uniquement les documents nécessaires avant de proposer ou modifier du code 
 **Règle stricte anti-fuite (`cas/attendus.json`) :**
 - Ne lis **jamais** `cas/attendus.json` lors des étapes `2`, `3`, `4`, `5` ou `7`.
 - La lecture de `cas/attendus.json` est autorisée **uniquement** à l’étape `1` (validation de schéma) et à l’étape `6` (harnais `src/cli/evaluate.ts`).
+- Ne lis **jamais** `cas-hors-echantillon/attendus.json`, quelle que soit l’étape.
 
 ## 2. Discipline de périmètre (v1)
 - N’implémente **que** l’étape `$ARGUMENTS`. Ne déborde jamais sur l’étape suivante.
 - Aucun ajout hors périmètre v1 : pas d’interface web, pas de serveur HTTP, pas de SQLite, pas de MCP, pas de boucle agentique, pas de rédaction fine d’e-mails clients.
 - Règle **« le code calcule, le modèle juge »** : tout calcul de délai (14 j rétractation, 24 mois garantie) repose exclusivement sur la date extraite de l’en-tête `Date :` du ticket, jamais sur `Date.now()` ni `new Date()` sans argument.
-- Ne modifie jamais `cas/`, `data/referentiel/` ni `docs/grille-evaluation.md`.
+- Ne modifie jamais `cas/`, `cas-hors-echantillon/`, `data/referentiel/` ni `docs/grille-evaluation.md`.
 
 ## 3. Séquence d’exécution
 1. **Plan court :** liste les fichiers à créer/modifier, les schémas/fonctions clés, les tests Vitest prévus et la commande qui prouve le livrable. Si l’utilisateur n’a pas encore validé ce plan dans la session, attends sa validation avant d’éditer.

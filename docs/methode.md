@@ -4,7 +4,7 @@
 > **Projet de référence :** SAV Agent (`v2.0` — CLI TypeScript, Node.js ≥ 24, Zod, Vitest, 0 SDK LLM tiers, 30 cas fictifs, validation humaine obligatoire)  
 > **Résultat de référence mesuré (`v2.0` live, 3 passages) :** **98,8 / 100** à chaque passage (seuil : 85, écart 0), **0 critère éliminatoire**, **312 tests au vert**, **0,084 €** pour 90 cas (0,028 € par passage), **891 ms** de latence moyenne (p95 : 1 110 / 1 455 / 1 148 ms)  
 > **Rappel `v1.0` (live, 1 passage) :** **98,4 / 100** (seuil : 85), **0 critère éliminatoire**, **253 tests au vert**, **0,026 €** pour 30 cas, **856 ms** de latence moyenne (p95 : 1 108 ms)  
-> **Depuis `v2.0` (01/01/2027) :** lot hors échantillon de 15 cas et option `--lot`, **332 tests au vert**, mesure live à faire  
+> **Depuis `v2.0` (01/01/2027) :** lot hors échantillon de 15 cas et option `--lot`, **346 tests au vert**, mesure live à faire  
 > **Principe directeur :** *« Le code calcule, le modèle juge, la grille décide. »*
 
 ---
@@ -273,6 +273,7 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 * **Pas de comparaison trompeuse :** avec `--lot`, la section « Comparaison avec v1 » disparaît, car ses constantes viennent des 30 cas initiaux.
 * **Critère 4 :** le seuil est calculé en pourcentage (80 %), donc valable ici (4 cas difficiles sur 5), même si le rapport affiche toujours « ≥ 8/10 difficiles ».
 * **Preuve obtenue :** 3 passages mock de 15 cas ; **332/332 tests**. Aucune mesure live à ce stade.
+* **Protection du lot dans Claude Code :** modification de `cas-hors-echantillon/` et lecture de son `attendus.json` interdites (`.claude/settings.json`, `guard.mjs`, `CLAUDE.md` et les deux skills). Le hook est désormais testé par `tests/guard.test.ts` : **346/346 tests**.
 
 ### Pistes ultérieures (post-v2)
 * **Mesure live hors échantillon :** v2 sur 3 passages, et v1 sur le même lot pour savoir si le gain se généralise.
@@ -288,7 +289,7 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 | Commande | Rôle |
 | :--- | :--- |
 | `npm run typecheck` | Vérification TypeScript stricte (`tsc --noEmit`) |
-| `npm test` | Exécution des 332 tests Vitest (hors réseau, `0 €`) |
+| `npm test` | Exécution des 346 tests Vitest (hors réseau, `0 €`) |
 | `npm run list -- --mock` | Valide la config, le référentiel et liste les 30 cas |
 | `echo '...' \| npm run valider -- cas-01` | Teste la validation Zod et la journalisation des rejets |
 | `npm run enrichir -- cas-12` | Affiche les `FaitsEnrichis` déterministes en JSON (0 appel LLM) |

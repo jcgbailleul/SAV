@@ -40,7 +40,7 @@ La v2 ne change qu’une chose dans le jugement de l’agent : la définition de
 - **3 gains :** `cas-05`, `cas-06` et `cas-17`, tous des incidents de livraison ou d’expédition.
 - **1 régression :** `cas-13`, exact en v1 et sous-estimé aux 3 passages v2.
 
-Le code est couvert par 332 tests Vitest, tous réussis (312 au tag `v2.0`).
+Le code est couvert par 346 tests Vitest, tous réussis (312 au tag `v2.0`).
 
 **Limites honnêtes :**
 
