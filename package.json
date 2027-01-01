@@ -14,6 +14,7 @@
     "traiter": "node --env-file-if-exists=.env src/cli/run.ts",
     "decider": "node --env-file-if-exists=.env src/cli/decider.ts",
     "evaluer": "node --env-file-if-exists=.env src/cli/evaluate.ts",
+    "demo": "node --env-file-if-exists=.env src/cli/demo.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
