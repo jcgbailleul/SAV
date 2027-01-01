@@ -11,18 +11,19 @@ Effectue un **audit complet en lecture seule** du dépôt avant commit.
 
 1. **État Git et fichiers figés**
    - Exécute `git status --short`, `git diff --name-only` et `git diff --cached --name-only`.
-   - **ÉCHEC** si un fichier modifié ou supprimé se trouve dans `cas/`, `cas-hors-echantillon/`, `data/referentiel/` ou `docs/grille-evaluation.md`.
+   - **ÉCHEC** si un fichier modifié ou supprimé se trouve dans `cas/`, `cas-hors-echantillon/`, `data/referentiel/`, `docs/grille-evaluation.md` ou `docs/grille-brouillons.md`. Seule la création de `docs/grille-brouillons.md`, absent du dernier commit, est admise.
 
 2. **Secrets et hygiène dépôt public**
    - Vérifie qu’aucun fichier `.env` (hors `.env.example`) ni `.claude/settings.local.json` n’est suivi ou stagé.
    - Parcourt le diff (`git diff` et `git diff --cached`) pour détecter toute trace de clé API, jeton (`sk-`, `AIza`, `ghp_`, `Bearer `), URL privée ou donnée réelle.
 
 3. **Isolation du benchmark (anti-triche)**
-   - Vérifie qu’aucun fichier dans `prompts/`, `src/agent/`, `src/enrichissement/` ou `src/llm/` ne référence `attendus.json`.
+   - Vérifie qu’aucun fichier dans `prompts/`, `src/agent/`, `src/enrichissement/`, `src/redaction/` ou `src/llm/` ne référence `attendus.json`.
    - **ÉCHEC** dès la moindre occurrence.
 
 4. **Déterminisme des calculs de dates**
    - Si `src/enrichissement/` existe, vérifie l’absence d’appel à `Date.now()` ou `new Date()` sans argument dans ce dossier.
+   - Même contrôle sur `dossier.ts`, `controler.ts` et `trame.ts` de `src/redaction/`, s’ils existent. L’horodatage des journaux reste permis dans les autres fichiers.
 
 5. **Typage et tests**
    - Si `package.json` existe, exécute `npm run typecheck` et `npm test`.
@@ -34,7 +35,7 @@ Affiche un tableau récapitulatif :
 
 | Contrôle | Statut | Détail |
 | :--- | :---: | :--- |
-| Fichiers figés (`cas/`, `cas-hors-echantillon/`, `data/referentiel/`, grille) | PASS / FAIL | ... |
+| Fichiers figés (`cas/`, `cas-hors-echantillon/`, `data/referentiel/`, grilles) | PASS / FAIL | ... |
 | Secrets & hygiène dépôt public | PASS / FAIL | ... |
 | Isolation des `attendus.json` | PASS / FAIL | ... |
 | Déterminisme des dates | PASS / FAIL | ... |

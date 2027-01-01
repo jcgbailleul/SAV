@@ -15,6 +15,7 @@ output/emails/*
 output/logistique/*
 !output/logistique/.gitkeep
 output/demo/
+output/revue/
 
 *.log
 .DS_Store

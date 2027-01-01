@@ -19,7 +19,7 @@ if (tool === 'Edit' || tool === 'Write') {
     /(^|\/)\.env($|\.(?!example$))/,
     /(^|\/)cas(-hors-echantillon)?\//,
     /(^|\/)data\/referentiel\//,
-    /(^|\/)docs\/grille-evaluation\.md$/,
+    /(^|\/)docs\/grille-(evaluation|brouillons)\.md$/,
   ];
   if (protectedPatterns.some((re) => re.test(path))) {
     block(`Modification interdite sur le chemin protégé : ${path}`);
@@ -32,8 +32,8 @@ if (tool === 'Bash') {
   if (/(^|\s)\.env(\s|$|\.(?!example\b))/.test(cmd)) {
     block('Accès aux fichiers .env interdit via Bash.');
   }
-  if (/(>|>>|\brm\b|\bmv\b|\bcp\b|\bsed\s+-i\b).*(cas\/|cas-hors-echantillon\b|data\/referentiel\/|docs\/grille-evaluation\.md)/.test(cmd)) {
-    block('Écriture/suppression interdite dans cas/, cas-hors-echantillon/, data/referentiel/ ou docs/grille-evaluation.md.');
+  if (/(>|>>|\brm\b|\bmv\b|\bcp\b|\bsed\s+-i\b).*(cas\/|cas-hors-echantillon\b|data\/referentiel\/|docs\/grille-(evaluation|brouillons)\.md)/.test(cmd)) {
+    block('Écriture/suppression interdite dans cas/, cas-hors-echantillon/, data/referentiel/ ou les grilles figées docs/grille-*.md.');
   }
 }
 

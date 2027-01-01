@@ -16,6 +16,8 @@
       "Write(./data/referentiel/**)",
       "Edit(./docs/grille-evaluation.md)",
       "Write(./docs/grille-evaluation.md)",
+      "Edit(./docs/grille-brouillons.md)",
+      "Write(./docs/grille-brouillons.md)",
       "Bash(rm -rf *)",
       "Bash(git push --force *)",
       "Bash(git push * --force)",
@@ -65,7 +67,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"console.log('Rappel projet SAV Agent v1 : lire docs/plan-v1.md et docs/mission.md. Ne jamais modifier cas/, cas-hors-echantillon/, data/referentiel/ ou docs/grille-evaluation.md. Ne jamais lire cas/attendus.json pour concevoir prompts/ ou src/enrichissement/. Ne jamais lire cas-hors-echantillon/attendus.json.')\""
+            "command": "node -e \"console.log('Rappel projet SAV Agent v1 : lire docs/plan-v1.md et docs/mission.md. Ne jamais modifier cas/, cas-hors-echantillon/, data/referentiel/, docs/grille-evaluation.md ou docs/grille-brouillons.md. Ne jamais lire cas/attendus.json pour concevoir prompts/, src/enrichissement/ ou src/redaction/. Ne jamais lire cas-hors-echantillon/attendus.json.')\""
           }
         ]
       }
