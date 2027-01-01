@@ -8,8 +8,9 @@ import { chargerConfig, ErreurConfig, RACINE_PROJET } from '../src/config.ts';
 const sections = (version: string): string[] => chargerPrompt(version).split(/^(?=# )/m);
 
 describe('chargerPrompt', () => {
-  it('charge v1 par défaut', () => {
-    expect(chargerPrompt()).toBe(chargerPrompt('v1'));
+  it('charge v2 par défaut, v1 restant disponible', () => {
+    expect(chargerPrompt()).toBe(chargerPrompt('v2'));
+    expect(chargerPrompt()).not.toBe(chargerPrompt('v1'));
   });
 
   it('ne change entre v1 et v2 que la section niveau_mecontentement', () => {

@@ -6,7 +6,7 @@ import type { FaitsEnrichis } from '../enrichissement/enrichir.ts';
 import type { RequeteLlm } from '../llm/provider.ts';
 
 /** Version utilisée sans option `--prompt`. */
-export const PROMPT_VERSION = 'v1';
+export const PROMPT_VERSION = 'v2';
 
 export function chargerPrompt(version: string = PROMPT_VERSION): string {
   // Contrôlé avant tout accès disque : la version sert à construire des chemins.

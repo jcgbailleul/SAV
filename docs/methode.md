@@ -229,7 +229,7 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 ### Étape A2 — `prompts/v2.md` et option `--prompt`
 * **Prompt :** copie de `prompts/v1.md`, dont seule la section `niveau_mecontentement` change.
 * **CLI :** `--prompt <version>` sur `traiter` et `evaluer`, avec un format contrôlé avant tout accès disque. La version est tracée dans le journal (`prompt_version`).
-* **Valeur par défaut inchangée :** sans option, c’est toujours `v1` qui s’exécute, même après le verdict.
+* **Valeur par défaut inchangée :** à cette étape, c’est toujours `v1` qui s’exécute sans option. Le défaut n’est passé à `v2` qu’après la mesure hors échantillon.
 * **Preuve obtenue :** **279/279 tests**.
 
 ### Étape A3 — Trois passages live
@@ -290,6 +290,7 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 * **Architecture :** tous les champs autres que le mécontentement sont exacts sur les 90 exécutions, y compris aux bornes (J+14, J+15, garantie expirée de la veille) et sur les cas de sécurité (commande d’un autre client, référence inconnue, fausse instruction dans le ticket, doublon).
 * **Réserves :** écart de 1 ou 2 cas par passage, lot peut-être trop facile, et réponses attendues relues avec l’échelle que reprend le prompt v2.
 * **Lot préservé :** les erreurs de la v1 n’ont pas été analysées.
+* **Prompt par défaut :** après ces verdicts, `PROMPT_VERSION` passe de `v1` à `v2` dans `src/agent/prompt.ts`. La v1 reste accessible avec `--prompt v1`.
 
 ### Pistes ultérieures (post-v2)
 * **Lot plus difficile :** des tickets plus ambigus, pour trouver les limites de la v2, qui ne fait aucune erreur sur le lot hors échantillon.
@@ -311,10 +312,10 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 | `npm run enrichir -- cas-12` | Affiche les `FaitsEnrichis` déterministes en JSON (0 appel LLM) |
 | `npm run traiter -- cas-01 --mock` | Exécute un cas de bout en bout hors réseau (`--live` pour DeepSeek) |
 | `npm run traiter -- tous --mock` | Traite les 30 cas sous un même `execution_id` et un budget partagé |
-| `npm run traiter -- cas-01 --mock --prompt v2` | Utilise `prompts/v2.md` ; sans `--prompt`, la version par défaut reste `v1` (même règle pour `evaluer`) |
+| `npm run traiter -- cas-01 --mock --prompt v1` | Utilise `prompts/v1.md` ; sans `--prompt`, la version par défaut est `v2` (même règle pour `evaluer`) |
 | `npm run decider -- cas-01 --approuver` | Trace `APPROVED` (ou `--refuser`) et génère les fiches simulées (idempotent) |
 | `npm run evaluer -- --mock` | Évalue le pipeline en mock (`output/logs/evaluation-mock.md`) |
-| `npm run evaluer -- --live` | Rejoue les 30 cas en live avec le prompt `v1` et génère `resultats/v1.md` ; refuse de démarrer si ce rapport existe |
+| `npm run evaluer -- --live` | Rejoue les 30 cas en live avec le prompt `v2` et génère `resultats/v2.md` ; refuse de démarrer si ce rapport existe |
 | `npm run evaluer -- --live --prompt v2 --passages 3` | Enchaîne 3 passages sous un budget partagé et génère `resultats/v2.md` (même refus d’écrasement) ; s’arrête sans rapport si le plafond de coût est atteint |
 | `npm run evaluer -- --execution-id <id>` | Renote un lot déjà journalisé dans `decisions.jsonl` sans repayer |
 | `npm run evaluer -- --execution-ids <uuid1,uuid2,...>` | Renote ensemble au moins 2 lots complets de même mode, modèle et prompt, sans repayer ; incompatible avec `--prompt`, `--passages`, `--mock` et `--live` |

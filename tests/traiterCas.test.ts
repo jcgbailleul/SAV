@@ -171,7 +171,7 @@ describe('traiterCas', () => {
         execution_id: EXECUTION_ID,
         cas_id: 'cas-99',
         mode: 'mock',
-        prompt_version: 'v1',
+        prompt_version: 'v2',
         modele: 'factice',
         sources_consultees: faits.sources_consultees,
         appels: 1,
@@ -185,8 +185,8 @@ describe('traiterCas', () => {
   });
 
   it('journalise la version de prompt demandée', async () => {
-    await lancer([valide], { promptVersion: 'v2' });
-    expect(lireJournal()).toMatchObject([{ prompt_version: 'v2' }]);
+    await lancer([valide], { promptVersion: 'v1' });
+    expect(lireJournal()).toMatchObject([{ prompt_version: 'v1' }]);
   });
 
   it('retente après une sortie invalide et cumule les coûts', async () => {
@@ -272,7 +272,7 @@ describe('traiterCas', () => {
     it('traite un cas en mode mock', () => {
       const { status, stdout } = cli(['cas-01', '--mock']);
       expect(status).toBe(0);
-      expect(stdout).toContain('cas-01 | mock | mock | prompt v1 | 1 appel(s)');
+      expect(stdout).toContain('cas-01 | mock | mock | prompt v2 | 1 appel(s)');
     });
 
     it('traite les 30 cas sous un même execution_id, propre à chaque lot', () => {

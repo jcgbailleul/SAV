@@ -381,6 +381,7 @@ describe('fichiers et CLI evaluer', { timeout: 30_000 }, () => {
     expect(cli(['--mock']).status).toBe(0);
     const premier = readFileSync(rapport(), 'utf8');
     expect(premier).toContain('**Mode mock :**');
+    expect(premier).toContain('| `prompt_version` | `v2` |');
     rmSync(rapport());
 
     const { status } = cli(['--execution-id', executionId()]);

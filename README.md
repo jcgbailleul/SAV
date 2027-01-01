@@ -141,7 +141,7 @@ Les permissions détaillées et les garde-fous d’exécution sont formalisés d
 | `valider` | Contrôle une sortie JSON lue sur l’entrée standard | `npm run valider -- cas-01 < sortie.json` |
 | `traiter` | Traite un cas et journalise la décision | `npm run traiter -- cas-01 --mock` |
 | | Traite les 30 cas | `npm run traiter -- tous --mock` |
-| | Utilise le prompt v2 retenu | `npm run traiter -- cas-01 --mock --prompt v2` |
+| | Utilise l’ancien prompt v1 | `npm run traiter -- cas-01 --mock --prompt v1` |
 | `decider` | Approuve une décision journalisée | `npm run decider -- cas-01 --approuver` |
 | | Refuse une décision journalisée | `npm run decider -- cas-01 --refuser` |
 | `evaluer` | Teste le harnais hors réseau | `npm run evaluer -- --mock` |
@@ -153,7 +153,7 @@ Les permissions détaillées et les garde-fous d’exécution sont formalisés d
 
 **À savoir :**
 
-- **Prompt par défaut : `v1`.** Sans option, `traiter` et `evaluer` utilisent encore `prompts/v1.md`. Il faut passer `--prompt v2` pour utiliser le prompt v2 retenu.
+- **Prompt par défaut : `v2`.** Sans option, `traiter` et `evaluer` utilisent `prompts/v2.md`, la version retenue. Au tag `v2.0`, le défaut était encore `v1`. Pour rejouer la v1, passer `--prompt v1`.
 - `traiter` accepte aussi `--live` à la place de `--mock`.
 - `--passages <N>` vaut 1 par défaut. Les passages partagent un seul budget `MAX_BATCH_COST_EUR`. Si le plafond est atteint pendant une mesure à plusieurs passages, la commande s’arrête sans écrire de rapport et affiche les identifiants des passages complets, à renoter sans repayer.
 - En `--mock`, le score ne mesure pas la qualité de l’agent. Le rapport est écrit dans `output/logs/evaluation-mock.md`.
