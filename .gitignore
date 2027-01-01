@@ -14,6 +14,7 @@ output/emails/*
 !output/emails/.gitkeep
 output/logistique/*
 !output/logistique/.gitkeep
+output/demo/
 
 *.log
 .DS_Store
