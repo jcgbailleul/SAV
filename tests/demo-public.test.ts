@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RACINE_PROJET } from '../src/config.ts';
 import { CHEMINS_DEMO, initialiserDemo } from '../src/demo/etat.ts';
+import { LIBELLES_CODES } from '../src/demo/presenter.ts';
 import { demarrerServeur } from '../src/demo/serveur.ts';
 import type { ServeurDemo } from '../src/demo/serveur.ts';
 import { CategorieSchema, NiveauMecontentementSchema, TypeActionSchema } from '../src/schemas/referentiel.ts';
@@ -94,6 +95,18 @@ describe('cohérence de l’interface', () => {
   ] as const)('propose exactement les valeurs du schéma pour %s', (champ, valeurs) => {
     const liste = new RegExp(`<select[^>]*name="${champ}"[^>]*>(.*?)</select>`, 's').exec(html)?.[1] ?? '';
     expect([...liste.matchAll(/<option value="([^"]+)"/g)].map(([, valeur]) => valeur)).toEqual([...valeurs]);
+  });
+
+  it('nomme chaque code comme les motifs de blocage du serveur', () => {
+    const options = [...html.matchAll(/<option value="([A-Z_]+)">([^<]+)</g)].map(([, code, nom]) => [code, nom]);
+    expect(Object.fromEntries(options)).toEqual(LIBELLES_CODES);
+  });
+
+  it('prévoit sous chaque champ modifiable un rappel de la proposition, relié au champ', () => {
+    for (const champ of Object.keys(ModificationsSchema.shape)) {
+      expect(html).toContain(`<p id="propose-${champ}" class="propose" hidden>`);
+      expect(html).toMatch(new RegExp(`name="${champ}"[^>]*aria-describedby="[^"]*\\bpropose-${champ}"`));
+    }
   });
 
   it('propose exactement les validateurs acceptés par le serveur', () => {

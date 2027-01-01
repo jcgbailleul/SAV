@@ -368,8 +368,8 @@ describe('POST /api/cas/:id/controler', () => {
     expect(json).toEqual({
       valide: false,
       erreurs: [
-        "suggestion_logistique : interdite pour l'action INFORMATION_DOUBLON",
-        'suggestion_logistique : interdite, remplacement déjà expédié (SAV-2026-131)',
+        "Suggestion logistique : interdite pour l'action «\u00a0Information de doublon\u00a0» (INFORMATION_DOUBLON)",
+        'Suggestion logistique : interdite, remplacement déjà expédié (SAV-2026-131)',
       ],
       avertissements: [],
     });
@@ -385,12 +385,12 @@ describe('POST /api/cas/:id/controler', () => {
   });
 
   it.each([
-    [{ niveau_mecontentement: 'furieux' }, ['niveau_mecontentement : valeur invalide, attendu : faible, moyen, eleve']],
-    [{ suggestion_logistique: 'oui' }, ['suggestion_logistique : true ou false attendu']],
-    [{ justification: ' ' }, ['justification : ne doit pas être vide']],
-    [{ justification: 'x'.repeat(501) }, ['justification : 500 caractères maximum']],
+    [{ niveau_mecontentement: 'furieux' }, ['Mécontentement : valeur invalide, attendu : faible, moyen, eleve']],
+    [{ suggestion_logistique: 'oui' }, ['Suggestion logistique : true ou false attendu']],
+    [{ justification: ' ' }, ['Justification : ne doit pas être vide']],
+    [{ justification: 'x'.repeat(501) }, ['Justification : 500 caractères maximum']],
     [{ infos_manquantes: true }, ['champ non autorisé : infos_manquantes']],
-    [{ suggestion_logistique: 1, justification: 2 }, ['suggestion_logistique : true ou false attendu', 'justification : texte attendu']],
+    [{ suggestion_logistique: 1, justification: 2 }, ['Suggestion logistique : true ou false attendu', 'Justification : texte attendu']],
   ])('décrit en français une saisie mal formée, comme à l’approbation : %j', async (modifications, erreurs) => {
     expect(await poster('/api/cas/cas-01/controler', { modifications })).toEqual({
       statut: 200,
@@ -470,7 +470,7 @@ describe('POST /api/cas/:id/approuver', () => {
       modifications: { type_action: 'PRISE_EN_CHARGE_GARANTIE', suggestion_logistique: true },
     });
     expect(statut).toBe(422);
-    expect(json.erreurs).toEqual(['suggestion_logistique : interdite, remplacement déjà expédié (SAV-2026-131)']);
+    expect(json.erreurs).toEqual(['Suggestion logistique : interdite, remplacement déjà expédié (SAV-2026-131)']);
     rienEcrit();
   });
 
@@ -498,12 +498,12 @@ describe('POST /api/cas/:id/rejeter', () => {
   });
 
   it.each([
-    ['sans corps', undefined, 'motif : obligatoire'],
-    ['absent', {}, 'motif : obligatoire'],
-    ['vide', { motif: '' }, 'motif : motif vide'],
-    ['blanc', { motif: ' \n ' }, 'motif : motif vide'],
-    ['d’un autre type', { motif: 12 }, 'motif : texte attendu'],
-    ['de 501 caractères', { motif: 'x'.repeat(501) }, 'motif : 500 caractères maximum'],
+    ['sans corps', undefined, 'Motif : obligatoire'],
+    ['absent', {}, 'Motif : obligatoire'],
+    ['vide', { motif: '' }, 'Motif : motif vide'],
+    ['blanc', { motif: ' \n ' }, 'Motif : motif vide'],
+    ['d’un autre type', { motif: 12 }, 'Motif : texte attendu'],
+    ['de 501 caractères', { motif: 'x'.repeat(501) }, 'Motif : 500 caractères maximum'],
   ])('exige un motif valide : %s', async (_nom, corps, erreur) => {
     expect(await poster('/api/cas/cas-05/rejeter', corps)).toEqual({ statut: 422, json: { erreurs: [erreur] } });
     rienEcrit();

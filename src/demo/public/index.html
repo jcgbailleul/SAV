@@ -90,7 +90,7 @@
             <fieldset id="champs-modification">
               <legend>Modifier et approuver</legend>
               <label for="champ-categorie">Catégorie</label>
-              <select id="champ-categorie" name="categorie">
+              <select id="champ-categorie" name="categorie" aria-describedby="propose-categorie">
                 <option value="SAV_PANNE">Panne</option>
                 <option value="RETRACTATION">Rétractation</option>
                 <option value="LIVRAISON">Livraison</option>
@@ -98,14 +98,16 @@
                 <option value="RECLAMATION">Réclamation</option>
                 <option value="A_QUALIFIER">À qualifier</option>
               </select>
+              <p id="propose-categorie" class="propose" hidden></p>
               <label for="champ-mecontentement">Mécontentement</label>
-              <select id="champ-mecontentement" name="niveau_mecontentement">
+              <select id="champ-mecontentement" name="niveau_mecontentement" aria-describedby="propose-niveau_mecontentement">
                 <option value="faible">Faible</option>
                 <option value="moyen">Moyen</option>
                 <option value="eleve">Élevé</option>
               </select>
+              <p id="propose-niveau_mecontentement" class="propose" hidden></p>
               <label for="champ-action">Action</label>
-              <select id="champ-action" name="type_action">
+              <select id="champ-action" name="type_action" aria-describedby="propose-type_action">
                 <option value="PRISE_EN_CHARGE_GARANTIE">Prise en charge sous garantie</option>
                 <option value="PROCEDURE_RETRACTATION">Procédure de rétractation</option>
                 <option value="PRISE_EN_CHARGE_LIVRAISON">Prise en charge livraison</option>
@@ -116,22 +118,34 @@
                 <option value="CLASSEMENT_SANS_SUITE">Classement sans suite</option>
                 <option value="INFORMATION_DOUBLON">Information de doublon</option>
               </select>
+              <p id="propose-type_action" class="propose" hidden></p>
               <label class="case">
-                <input type="checkbox" id="champ-logistique" name="suggestion_logistique">
+                <input
+                  type="checkbox"
+                  id="champ-logistique"
+                  name="suggestion_logistique"
+                  aria-describedby="propose-suggestion_logistique"
+                >
                 Suggestion logistique
               </label>
+              <p id="propose-suggestion_logistique" class="propose" hidden></p>
               <label for="champ-justification">Justification</label>
               <textarea
                 id="champ-justification"
                 name="justification"
                 rows="5"
                 maxlength="500"
-                aria-describedby="compteur-justification"
+                aria-describedby="compteur-justification propose-justification"
               ></textarea>
+              <p id="propose-justification" class="propose" hidden></p>
               <p id="compteur-justification" class="discret"></p>
             </fieldset>
 
-            <div class="verdict">
+            <div id="verdict" class="verdict">
+              <p id="champs-modifies" class="champs-modifies" role="status" hidden></p>
+              <p id="rappel-justification" class="rappel" role="status" hidden>
+                Justification inchangée : explique-t-elle encore la décision ?
+              </p>
               <p id="controle-etat" class="discret" role="status"></p>
               <div id="controle-avertissements" class="message avertissement" role="status" hidden>
                 <h3>Avertissement, non bloquant</h3>

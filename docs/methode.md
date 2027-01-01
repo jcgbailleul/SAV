@@ -5,7 +5,7 @@
 > **Résultat de référence mesuré (`v2.0` live, 3 passages) :** **98,8 / 100** à chaque passage (seuil : 85, écart 0), **0 critère éliminatoire**, **312 tests au vert**, **0,084 €** pour 90 cas (0,028 € par passage), **891 ms** de latence moyenne (p95 : 1 110 / 1 455 / 1 148 ms)  
 > **Rappel `v1.0` (live, 1 passage) :** **98,4 / 100** (seuil : 85), **0 critère éliminatoire**, **253 tests au vert**, **0,026 €** pour 30 cas, **856 ms** de latence moyenne (p95 : 1 108 ms)  
 > **Ajouts de la `v2.1` :** lot hors échantillon de 15 cas, option `--lot`, prompt v2 par défaut, **346 tests au vert**, **100 / 100** en live sur 3 passages (v1 : 99,33), `généralisation confirmée`  
-> **Ajout après la `v2.1` :** démo web locale de validation humaine (`npm run demo`), **556 tests au vert**, 0 nouvelle dépendance  
+> **Ajout après la `v2.1` :** démo web locale de validation humaine (`npm run demo`), **564 tests au vert**, 0 nouvelle dépendance  
 > **Principe directeur :** *« Le code calcule, le modèle juge, la grille décide. »*
 
 ---
@@ -29,6 +29,7 @@
 | **Étape A4 — Analyse, verdict & clôture v2** | 6 causes racines et verdict dans `resultats/v2.md`, `analyse-v2.test.ts`, fusion `--no-ff`, tag `v2.0` | 312/312 tests, **`v2 retenue`** |
 | **`v2.1` — Lot hors échantillon** | `cas-hors-echantillon/` (15 cas), option `--lot` sur `evaluer` | 346/346 tests, live sur 3 passages : v2 **100 / 100**, v1 99,33, 0 éliminatoire, 0,080254 € |
 | **D1 → D4 — Démo web locale** | `src/demo/`, `data/demo/`, CLI `demo`, 3 captures dans `docs/captures/` | 556/556 tests, parcours vérifié dans le navigateur, 0 dépendance ajoutée |
+| **D5 — Revue de la démo web** | Écarts avec la proposition, motifs en français, 3 captures refaites | 564/564 tests, vérifié à 1440×900 et avec un zoom de 125 % |
 
 ---
 
@@ -294,7 +295,7 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 * **Lot préservé :** les erreurs de la v1 n’ont pas été analysées.
 * **Prompt par défaut :** après ces verdicts, `PROMPT_VERSION` passe de `v1` à `v2` dans `src/agent/prompt.ts`. La v1 reste accessible avec `--prompt v1`.
 
-### Démo web locale — Interface de validation humaine (D1 → D4)
+### Démo web locale — Interface de validation humaine (D1 → D5)
 * **But :** montrer sans réseau ni clé API qu’un humain garde la décision finale. Plan et règles dans [`docs/plan-demo.md`](plan-demo.md).
 
 | Étape | Livrable |
@@ -304,6 +305,8 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 | **D3** | Serveur et API (`src/demo/serveur.ts`), commande `npm run demo` |
 | **D4a** | Interface (`src/demo/public/`), choix du validateur tracé au journal |
 | **D4b** | Captures dans `docs/captures/` et documentation |
+| **D5a** | Écarts avec la proposition affichés sous chaque champ modifié, rappel si la justification n’a pas suivi |
+| **D5b** | Motifs de blocage en français, objets sur deux lignes, note sur le validateur, captures refaites |
 
 * **Architecture :** `node:http` et HTML/CSS/JS vanilla, **0 nouvelle dépendance**. L’interface affiche et transmet ; le serveur contrôle et écrit avec `appliquerValidation()`, comme `npm run decider`.
 * **Sécurité :**
@@ -318,7 +321,8 @@ La v2 n’est retenue que si les trois conditions sont remplies :
   * à 1440×900, le dossier client et le formulaire dépassent la hauteur de leur colonne : l’avertissement et les boutons restent visibles parce qu’ils sont fixés en bas ;
   * sur `cas-30`, les deux motifs du `422` s’affichent ensemble, à côté du dossier `SAV-2026-131` qui les explique ;
   * la console ne montre aucune erreur JavaScript, seulement deux lignes réseau : le `422` volontaire et un `404` sur `/favicon.ico`, demandé d’office par Chrome.
-* **Preuve obtenue :** **556/556 tests** et 3 captures prises sur un état temporaire, sans toucher à `output/`.
+* **Revue de l’interface (D5) :** en mode « Modifier », la proposition sortait de l’écran et le validateur comparait de mémoire. L’écart s’affiche maintenant là où il se crée. Vérifié dans le navigateur, avec un zoom de 125 % qui a révélé que le bloc du bas recouvrait le formulaire.
+* **Preuve obtenue :** **556/556 tests** à la fin de D4, **564/564** après D5, et 3 captures prises sur un état temporaire, sans toucher à `output/`.
 
 ### Pistes ultérieures (post-v2)
 * **Lot plus difficile :** des tickets plus ambigus, pour trouver les limites de la v2, qui ne fait aucune erreur sur le lot hors échantillon.

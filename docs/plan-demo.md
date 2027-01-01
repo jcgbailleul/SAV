@@ -1,7 +1,7 @@
 # Plan d’implémentation — interface locale de validation (démo)
 
 > **Plan validé le 1er janvier 2027**, après la version `v2.1`.
-> **Statut : livré** le 1er janvier 2027, étapes D1 à D4b.
+> **Statut : livré** le 1er janvier 2027, étapes D1 à D4b, puis D5a et D5b après une revue de l’interface.
 > **Objectif :** montrer en 2 minutes, sans réseau ni clé API, qu’un humain garde la décision finale sur chaque proposition de l’agent.
 
 ---
@@ -45,6 +45,9 @@
 | Saisie mal formée | Refusée avant tout contrôle métier |
 | Approbation d’une modification | Les fiches reflètent la décision finale ; `decisions.jsonl` garde la proposition initiale |
 | Trace de la modification | `decision_modifiee` dans `validations.jsonl`, seulement si un champ diffère réellement |
+| Écarts à l’écran | Sous chaque champ modifié, la valeur proposée par l’agent ; près du bouton, la liste des champs modifiés |
+| Justification inchangée | Rappel non bloquant si la catégorie ou l’action change sans elle |
+| Motifs de blocage | Traduits dans `src/demo/presenter.ts`, code en petit ; les messages de `controlerDecision()` ne changent pas |
 | Rejet | `motif` tracé ; il reste optionnel dans le schéma pour `npm run decider` |
 | Validateur | Profil fictif choisi dans le bandeau et tracé dans `validations.jsonl` ; hors de la liste fermée `VALIDATEURS`, refus `422`. Optionnel, pour relire les anciens journaux et garder `npm run decider` |
 
@@ -82,5 +85,7 @@ Chaque sous-étape s’arrête pour validation. `npm run typecheck` et `npm test
 | **D3** | `src/demo/serveur.ts`, `src/cli/demo.ts` et le script `demo` | Chaque route est testée en succès et en erreur, et une approbation hors règle est refusée | Livré |
 | **D4a** | `src/demo/public/` et `tests/demo-public.test.ts` | L’interface respecte la CSP et le parcours des 6 cas guidés est vérifié dans le navigateur | Livré |
 | **D4b** | `README.md`, `docs/methode.md`, `docs/plan-demo.md` et `docs/captures/` | La démo se rejoue en suivant le README et les captures sont prêtes | Livré |
+| **D5a** | Écarts champ par champ et rappel sur la justification | La proposition reste visible pendant la modification, à 1440×900 et avec un zoom de 125 % | Livré |
+| **D5b** | Libellés français, objets des demandes sur deux lignes, note sur le validateur et nouvelles captures | Aucun identifiant technique ne reste dans les motifs de blocage des 30 cas | Livré |
 
 **Limite des tests :** sans nouvelle dépendance, les clics dans le navigateur ne sont pas testés automatiquement. La logique reste donc côté serveur, et le README contient une courte vérification manuelle.

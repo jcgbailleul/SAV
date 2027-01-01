@@ -19,7 +19,7 @@ cas/*.txt → enrichir → LLM → Zod + contrôle → decisions.jsonl → decid
 | Phase 3 | v1 en ligne de commande, 7 étapes sur 7 ([plan](docs/plan-v1.md)) | Terminée |
 | Phase 4 | v2 : calibration et stabilité, 4 étapes sur 4, A1 à A4 ([plan](docs/plan-v2.md)) | Terminée, `v2 retenue` |
 | `v2.1` | Lot hors échantillon de 15 cas, option `--lot` et prompt v2 par défaut ([règle de décision](docs/plan-hors-echantillon.md)) | Mesuré en live, `généralisation confirmée` |
-| Démo web | Interface locale de validation humaine, D1 à D4b ([plan](docs/plan-demo.md)) | Livrée après `v2.1` |
+| Démo web | Interface locale de validation humaine, D1 à D5b ([plan](docs/plan-demo.md)) | Livrée après `v2.1` |
 
 ### Démo web locale
 
@@ -36,16 +36,18 @@ Puis ouvrir <http://127.0.0.1:3000>. Aucune clé API ni fichier `.env` n’est n
 - **Aucun appel au modèle :** la démo rejoue les décisions v2 enregistrées en live, figées dans [`data/demo/`](data/demo/).
 - **Aucun envoi réel :** les données sont fictives et les fiches simulées restent dans `output/demo/`, à part des autres sorties.
 - **Le code contrôle, l’humain décide :** il approuve, modifie ou rejette avec un motif. Chaque décision est tracée au journal.
+- **Comparer avant de valider :** chaque champ modifié rappelle ce que l’agent proposait.
+- **Validateur fictif, sans authentification :** le nom choisi est déclaratif. C’est suffisant pour une démo locale ; un usage réel exigerait une connexion et des droits par profil.
 
 | Exception à la politique : avertir et tracer | Doublon d’expédition : bloquer |
 | :---: | :---: |
-| ![Avertissement non bloquant sur le cas-11, dont le refus devient une prise en charge](docs/captures/demo-avertissement.png) | ![Refus 422 sur le cas-30, dont le remplacement est déjà expédié](docs/captures/demo-blocage-doublon.png) |
+| ![Avertissement non bloquant sur le cas-11, dont le refus devient une prise en charge](docs/captures/demo-avertissement.png) | ![Approbation bloquée sur le cas-30, dont le remplacement est déjà expédié](docs/captures/demo-blocage-doublon.png) |
 
 **Vérification manuelle :**
 
 1. `cas-01` : cliquer sur « Approuver ». Le journal affiche la décision et les deux fiches simulées.
-2. `cas-11` : cliquer sur « Modifier… », puis choisir la catégorie « Panne » et l’action « Prise en charge sous garantie ». Un avertissement non bloquant apparaît.
-3. `cas-30` : cliquer sur « Modifier… », cocher « Suggestion logistique », puis cliquer sur « Modifier et approuver ». Le serveur refuse (`422`) et affiche ses motifs.
+2. `cas-11` : cliquer sur « Modifier… », puis choisir la catégorie « Panne » et l’action « Prise en charge sous garantie ». La valeur proposée par l’agent s’affiche sous chaque champ modifié. Un avertissement non bloquant apparaît, avec un rappel : la justification n’a pas changé.
+3. `cas-30` : cliquer sur « Modifier… », cocher « Suggestion logistique », puis cliquer sur « Modifier et approuver ». L’approbation est bloquée (`422`) et les motifs s’affichent en français.
 4. Cliquer sur « Réinitialiser la démo » et confirmer : les 6 cas repassent en attente.
 
 Le code de l’interface est dans [`src/demo/`](src/demo/). Si le port 3000 est pris, utiliser `npm run demo -- --port 3001`.

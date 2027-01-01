@@ -6,6 +6,7 @@ import type {
   FicheProduit,
   SourceConsultee,
 } from '../enrichissement/enrichir.ts';
+import type { Decision } from '../schemas/decision.ts';
 import type { ResolutionSav } from '../schemas/referentiel.ts';
 
 // Fonctions pures : elles mettent en mots les faits déjà calculés, sans rien recalculer ni juger.
@@ -193,6 +194,55 @@ function presenterDossiers({ client, dossiers_sav, doublons_expedition }: FaitsE
       return ligne(dossier.dossier_sav_id, `${details.join(' · ')}. ${dossier.resolution}`);
     }),
   ];
+}
+
+/** Mêmes libellés que les listes de src/demo/public/index.html ; un test vérifie l'accord. */
+export const LIBELLES_CODES: Readonly<Record<Decision['categorie'] | Decision['type_action'], string>> = {
+  SAV_PANNE: 'Panne',
+  RETRACTATION: 'Rétractation',
+  LIVRAISON: 'Livraison',
+  DEMANDE_INFO: 'Demande d’information',
+  RECLAMATION: 'Réclamation',
+  A_QUALIFIER: 'À qualifier',
+  PRISE_EN_CHARGE_GARANTIE: 'Prise en charge sous garantie',
+  PROCEDURE_RETRACTATION: 'Procédure de rétractation',
+  PRISE_EN_CHARGE_LIVRAISON: 'Prise en charge livraison',
+  REPONSE_INFORMATION: 'Réponse d’information',
+  ESCALADE_RECLAMATION: 'Escalade de la réclamation',
+  REFUS_HORS_POLITIQUE: 'Refus hors politique',
+  DEMANDE_PRECISIONS: 'Demande de précisions',
+  CLASSEMENT_SANS_SUITE: 'Classement sans suite',
+  INFORMATION_DOUBLON: 'Information de doublon',
+};
+
+const LIBELLES_CHAMPS: Readonly<Record<string, string>> = {
+  categorie: 'Catégorie',
+  niveau_mecontentement: 'Mécontentement',
+  type_action: 'Action',
+  suggestion_logistique: 'Suggestion logistique',
+  justification: 'Justification',
+  motif: 'Motif',
+};
+
+/** Fragments techniques des contrôles partagés avec l'agent, dont les messages ne changent pas. */
+const FRAGMENTS: readonly (readonly [string, string])[] = [
+  ['infos_manquantes = true', 'des informations manquent'],
+  ['aucune commande retenue (introuvable)', 'aucune commande retenue (numéro introuvable)'],
+  ['aucune commande retenue (ambigue)', 'aucune commande retenue (plusieurs possibles)'],
+  ['aucune commande retenue (autre_client)', 'aucune commande retenue (non rattachée à l’expéditeur)'],
+  ['aucune commande retenue (non_identifiee)', 'aucune commande retenue (non identifiée)'],
+];
+
+/** Met un motif de blocage en mots du métier ; le code d'une valeur reste entre parenthèses. */
+export function presenterErreur(erreur: string): string {
+  const traduite = FRAGMENTS.reduce((texte, [code, mots]) => texte.replace(code, mots), erreur);
+  return traduite
+    .replace(/^([a-z_]+) : /, (prefixe, champ: string) =>
+      Object.hasOwn(LIBELLES_CHAMPS, champ) ? `${LIBELLES_CHAMPS[champ]} : ` : prefixe,
+    )
+    .replace(/\b[A-Z]+(?:_[A-Z]+)*\b/g, (code) =>
+      Object.hasOwn(LIBELLES_CODES, code) ? `«\u00a0${LIBELLES_CODES[code as keyof typeof LIBELLES_CODES]}\u00a0» (${code})` : code,
+    );
 }
 
 /** Traduit les faits en sections lisibles, toujours les mêmes et dans le même ordre. */

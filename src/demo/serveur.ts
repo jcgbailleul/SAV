@@ -17,7 +17,7 @@ import {
 import type { OptionsValidation } from '../validation/dispatchSimule.ts';
 import { CHEMINS_DEMO, lireEtatDemo, reinitialiserDemo } from './etat.ts';
 import type { CheminsDemo, DossierDemo } from './etat.ts';
-import { presenterFaits } from './presenter.ts';
+import { presenterErreur, presenterFaits } from './presenter.ts';
 
 /** Jamais configurable : la démo ne doit pas être joignable depuis le réseau. */
 const HOTE = '127.0.0.1';
@@ -238,7 +238,7 @@ function decider(
 
 function exigerSaisie<S extends z.ZodType>(schema: S, brut: unknown): z.output<S> {
   const saisie = validerSaisie(schema, brut);
-  if (!saisie.valide) throw new ErreurHttp(422, saisie.erreurs);
+  if (!saisie.valide) throw new ErreurHttp(422, saisie.erreurs.map(presenterErreur));
   return saisie.donnees;
 }
 
@@ -268,9 +268,9 @@ async function traiterCas(
   }
   const { modifications = {} } = await lireCorps(requete, CorpsModificationsSchema);
   const saisie = validerSaisie(ModificationsSchema, modifications);
-  if (!saisie.valide) return json({ valide: false, erreurs: saisie.erreurs, avertissements: [] });
+  if (!saisie.valide) return json({ valide: false, erreurs: saisie.erreurs.map(presenterErreur), avertissements: [] });
   const { erreurs, avertissements } = controlerModification(proposition.decision, saisie.donnees, ticket, faits);
-  return json({ valide: erreurs.length === 0, erreurs, avertissements });
+  return json({ valide: erreurs.length === 0, erreurs: erreurs.map(presenterErreur), avertissements });
 }
 
 function lireAsset(publicDir: string, { fichier, type }: { fichier: string; type: string }): Reponse {
@@ -315,7 +315,7 @@ async function router(
 
 function traduireErreur(erreur: unknown): Reponse {
   if (erreur instanceof ErreurHttp) return json({ erreurs: erreur.erreurs }, erreur.statut, erreur.entetes);
-  if (erreur instanceof ErreurControle) return json({ erreurs: erreur.erreurs }, 422);
+  if (erreur instanceof ErreurControle) return json({ erreurs: erreur.erreurs.map(presenterErreur) }, 422);
   if (erreur instanceof ErreurValidation) return json({ erreurs: [erreur.message] }, 409);
   // Le détail peut contenir des chemins locaux : il reste dans le terminal.
   console.error(erreur);

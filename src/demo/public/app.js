@@ -13,6 +13,14 @@ const CHAMPS = {
   justification: 'Justification',
 };
 
+const CHAMPS_MANQUANTS = {
+  numero_commande: 'numéro de commande',
+  reference_produit: 'référence produit',
+  objet_demande: 'objet de la demande',
+};
+/** Code entre parenthèses, comme « (INFORMATION_DOUBLON) » ; un numéro de dossier n'en est pas un. */
+const CODE = /(\([A-Z]+(?:_[A-Z]+)*\))/;
+
 const parId = (id) => document.getElementById(id);
 const formModification = parId('form-modification');
 
@@ -24,7 +32,7 @@ let occupe = false;
 let erreurGlobale = null;
 /** Saisies en cours par cas : { mode, decision, motif, controle }. */
 const brouillons = new Map();
-/** Dernier refus du serveur par cas : { titre, erreurs }. */
+/** Dernier refus du serveur par cas : { titre, code, erreurs }. */
 const refus = new Map();
 
 // --- Outils d'affichage ---
@@ -36,11 +44,21 @@ function creer(balise, texte = '', classe = '') {
   return noeud;
 }
 
-const remplirListe = (id, textes) => parId(id).replaceChildren(...textes.map((texte) => creer('li', texte)));
+/** Comme creer(), avec les codes techniques en petit après leur libellé. */
+function creerAvecCodes(balise, texte, classe = '') {
+  const noeud = creer(balise, '', classe);
+  noeud.append(...texte.split(CODE).map((partie) => (CODE.test(partie) ? creer('span', partie, 'code') : partie)));
+  return noeud;
+}
+
+const remplirListe = (id, textes) => parId(id).replaceChildren(...textes.map((texte) => creerAvecCodes('li', texte)));
 
 /** Paires libellé / valeur ; `ton` est une aide visuelle, le texte suffit à lui seul. */
 function creerPaires(lignes) {
-  return lignes.flatMap(({ libelle, valeur, ton = 'neutre' }) => [creer('dt', libelle), creer('dd', valeur, ton)]);
+  return lignes.flatMap(({ libelle, valeur, ton = 'neutre', codes = false }) => [
+    creer('dt', libelle),
+    (codes ? creerAvecCodes : creer)('dd', valeur, ton),
+  ]);
 }
 
 const dateFr = (iso) => iso.split('-').reverse().join('/');
@@ -58,6 +76,8 @@ function lireLibelle(champ, valeur) {
   const options = [...(formModification.elements[champ].options ?? [])];
   return options.find(({ value }) => value === valeur)?.textContent ?? valeur;
 }
+
+const nommerChampManquant = (champ) => CHAMPS_MANQUANTS[champ] ?? champ.replaceAll('_', ' ');
 
 /** Libellé suivi de son code pour les champs qui en ont un. */
 function decrireValeur(champ, valeur) {
@@ -221,7 +241,10 @@ function ouvrirFormulaire(mode, premierChamp) {
   refus.delete(selection);
   brouillons.set(selection, { mode, decision: { ...decision }, motif: '', controle: null });
   rendreProposition();
-  parId(premierChamp).focus();
+  const champ = parId(premierChamp);
+  champ.focus({ preventScroll: true });
+  // Le plus de champs possible au-dessus du bloc fixe : les écarts doivent rester visibles avec le verdict.
+  champ.closest('fieldset').scrollIntoView({ block: 'start' });
 }
 
 function fermerFormulaire(retour) {
@@ -250,8 +273,9 @@ async function decider(action, corps) {
     }
     const { statut, erreurs } = reponse;
     const nom = action === 'approuver' ? 'Approbation' : 'Rejet';
-    const titre = statut === 0 ? `${nom} : aucune réponse reçue` : `${nom} : refus du serveur (${statut})`;
-    refus.set(id, { titre, erreurs });
+    const titres = { 0: 'aucune réponse reçue', 409: 'impossible, cas déjà traité', 422: 'blocage par les contrôles' };
+    const titre = `${nom} : ${titres[statut] ?? 'demande non acceptée'}`;
+    refus.set(id, { titre, code: statut === 0 ? '' : `HTTP ${statut}`, erreurs });
     // Décision prise ailleurs ou réponse perdue : seul le serveur connaît l'état réel.
     if (statut === 409 || statut === 0) await relireEtat();
   });
@@ -412,6 +436,7 @@ function rendreDecisionPrise({ proposition, statut, validation, fiches }) {
         libelle,
         valeur: `Proposé : ${decrireValeur(champ, avant)} → Retenu : ${decrireValeur(champ, finale[champ])}`,
         ton: 'alerte',
+        codes: champ !== 'justification',
       });
     }
   }
@@ -447,7 +472,38 @@ function decrireControle(controle) {
   return controle.valide ? 'Contrôle réussi : cette décision peut être approuvée.' : 'Contrôle terminé : décision bloquée.';
 }
 
+/** Rappelle la proposition sous chaque champ changé : elle est hors de vue quand le formulaire est ouvert. */
+function rendreEcarts(id) {
+  const initiale = trouverDossier(id).proposition.decision;
+  const modifies = Object.keys(calculerModifications(id));
+  for (const champ of Object.keys(CHAMPS)) {
+    const rappel = parId(`propose-${champ}`);
+    rappel.hidden = !modifies.includes(champ);
+    rappel.textContent = rappel.hidden ? '' : `Proposé par l’agent : ${lireLibelle(champ, initiale[champ])}`;
+  }
+  const nombre = modifies.length;
+  const noms = modifies.map((champ) => CHAMPS[champ]).join(', ');
+  parId('champs-modifies').hidden = nombre === 0;
+  const resume = nombre === 0 ? '' : `${nombre} champ${nombre > 1 ? 's modifiés' : ' modifié'} : ${noms}`;
+  // Une zone role="status" réécrite à l'identique serait relue à chaque frappe.
+  if (parId('champs-modifies').textContent !== resume) parId('champs-modifies').textContent = resume;
+  const sensChange = modifies.includes('categorie') || modifies.includes('type_action');
+  parId('rappel-justification').hidden = !sensChange || modifies.includes('justification');
+}
+
+/** Le verdict, fixé en bas, grandit avec les messages : il ne doit pas recouvrir le champ en cours ni son écart. */
+function degagerChampActif() {
+  const champ = document.activeElement;
+  if (!formModification.contains(champ) || !champ.name) return;
+  const rappel = parId(`propose-${champ.name}`);
+  // Justification : la zone de saisie prime sur le rappel, qui peut être long.
+  const repere = rappel.hidden || champ.name === 'justification' ? champ : rappel;
+  const cache = repere.getBoundingClientRect().bottom + 8 - parId('verdict').getBoundingClientRect().top;
+  if (cache > 0) parId('colonne-proposition').scrollTop += cache;
+}
+
 function rendreModification(brouillon, bloquee) {
+  rendreEcarts(selection);
   for (const champ of Object.keys(CHAMPS)) ecrireValeur(formModification.elements[champ], brouillon.decision[champ]);
   parId('champs-modification').disabled = occupe;
   parId('compteur-justification').textContent = `${brouillon.decision.justification.length} / ${LONGUEUR_MAX} caractères`;
@@ -467,6 +523,7 @@ function rendreModification(brouillon, bloquee) {
   parId('reessayer-controle').disabled = occupe;
   parId('soumettre-modification').disabled = occupe || !controle || controle.statut === 'en_cours';
   parId('annuler-modification').disabled = occupe;
+  degagerChampActif();
 }
 
 function rendreRejet({ motif }) {
@@ -494,7 +551,7 @@ function rendreProposition() {
       { libelle: CHAMPS.justification, valeur: decision.justification },
       {
         libelle: 'Infos manquantes',
-        valeur: decision.infos_manquantes ? `Oui : ${decision.champs_manquants.join(', ')}` : 'Non',
+        valeur: decision.infos_manquantes ? `Oui : ${decision.champs_manquants.map(nommerChampManquant).join(', ')}` : 'Non',
       },
     ]),
   );
@@ -504,7 +561,11 @@ function rendreProposition() {
 
   const dernierRefus = refus.get(selection);
   parId('erreurs-cas').hidden = !dernierRefus;
-  parId('erreurs-cas-titre').textContent = dernierRefus?.titre ?? '';
+  parId('erreurs-cas-titre').replaceChildren(
+    dernierRefus?.titre ?? '',
+    ' ',
+    creer('span', dernierRefus?.code ?? '', 'code'),
+  );
   remplirListe('erreurs-cas-liste', dernierRefus?.erreurs ?? []);
 
   const traite = statut !== 'en_attente';

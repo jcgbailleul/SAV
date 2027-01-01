@@ -17,10 +17,10 @@ import { chargerCas, chargerReferentiel, ErreurDonnees } from '../src/data/loade
 import type { Ticket } from '../src/data/loader.ts';
 import { CAS_GUIDES, CHEMINS_DEMO, initialiserDemo, lireEtatDemo, reinitialiserDemo } from '../src/demo/etat.ts';
 import type { CheminsDemo } from '../src/demo/etat.ts';
-import { presenterFaits } from '../src/demo/presenter.ts';
+import { presenterErreur, presenterFaits } from '../src/demo/presenter.ts';
 import { enrichir } from '../src/enrichissement/enrichir.ts';
 import { EntreeJournalSchema } from '../src/schemas/journal.ts';
-import { appliquerValidation } from '../src/validation/dispatchSimule.ts';
+import { appliquerValidation, controlerModification } from '../src/validation/dispatchSimule.ts';
 
 const referentiel = chargerReferentiel(CHEMINS_DEMO.referentielDir);
 const tickets = chargerCas(CHEMINS_DEMO.casDir);
@@ -220,6 +220,40 @@ describe('état de la démo', () => {
       });
     } finally {
       vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe('presenterErreur', () => {
+  it.each([
+    ['suggestion_logistique : interdite pour la catégorie LIVRAISON', 'Suggestion logistique : interdite pour la catégorie «\u00a0Livraison\u00a0» (LIVRAISON)'],
+    ['suggestion_logistique : bloquée si infos_manquantes = true', 'Suggestion logistique : bloquée si des informations manquent'],
+    ['suggestion_logistique : interdite, aucune commande retenue (ambigue)', 'Suggestion logistique : interdite, aucune commande retenue (plusieurs possibles)'],
+    ['justification : PR-999 absente du ticket et des faits', 'Justification : PR-999 absente du ticket et des faits'],
+    ['champ non autorisé : validateur', 'champ non autorisé : validateur'],
+  ])('traduit %j', (brute, lisible) => expect(presenterErreur(brute)).toBe(lisible));
+
+  it('ne laisse aucun identifiant technique dans les motifs des 30 cas', () => {
+    for (const ticket of tickets) {
+      const faits = enrichir(ticket, referentiel);
+      for (const infos_manquantes of [true, false]) {
+        const { erreurs } = controlerModification(
+          {
+            categorie: 'A_QUALIFIER',
+            niveau_mecontentement: 'faible',
+            infos_manquantes,
+            champs_manquants: infos_manquantes ? ['numero_commande'] : [],
+            type_action: 'DEMANDE_PRECISIONS',
+            suggestion_logistique: true,
+            justification: 'Test',
+          },
+          {},
+          ticket,
+          faits,
+        );
+        expect(erreurs.length).toBeGreaterThan(0);
+        for (const erreur of erreurs) expect(presenterErreur(erreur)).not.toMatch(/[a-z]_[a-z]/);
+      }
     }
   });
 });
