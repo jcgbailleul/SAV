@@ -18,6 +18,7 @@ cas/*.txt → enrichir → LLM → Zod + contrôle → decisions.jsonl → decid
 | Phase 2 | Socle Claude Code : consignes, garde-fous et skills du projet | Terminée |
 | Phase 3 | v1 en ligne de commande, 7 étapes sur 7 ([plan](docs/plan-v1.md)) | Terminée |
 | Phase 4 | v2 : calibration et stabilité, 4 étapes sur 4, A1 à A4 ([plan](docs/plan-v2.md)) | Terminée, `v2 retenue` |
+| Après v2 | Lot hors échantillon de 15 cas et option `--lot` | Harnais prêt, mesure live à faire |
 
 ### Résultats mesurés en `--live`
 
@@ -39,12 +40,12 @@ La v2 ne change qu’une chose dans le jugement de l’agent : la définition de
 - **3 gains :** `cas-05`, `cas-06` et `cas-17`, tous des incidents de livraison ou d’expédition.
 - **1 régression :** `cas-13`, exact en v1 et sous-estimé aux 3 passages v2.
 
-Le code est couvert par 312 tests Vitest, tous réussis.
+Le code est couvert par 332 tests Vitest, tous réussis (312 au tag `v2.0`).
 
 **Limites honnêtes :**
 
 - **Gain modeste :** +0,4 point, soit 2 cas nets sur 30, pour un coût par cas en hausse d’environ 8 %.
-- **Généralisation non prouvée :** la règle à l’origine du gain a été écrite après lecture des échecs v1, sur ce même lot fermé de 30 cas.
+- **Généralisation non prouvée :** la règle à l’origine du gain a été écrite après lecture des échecs v1, sur ce même lot fermé de 30 cas. Un [lot hors échantillon](#lot-hors-échantillon) est prêt pour le vérifier, mais n’a pas encore été mesuré en live.
 - **Stabilité limitée à ce lot :** l’écart nul montre que les résultats se reproduisent sur ces 30 tickets, pas qu’ils tiennent sur d’autres. La v1 n’a pas été mesurée sur 3 passages : sa propre variabilité est inconnue.
 - **Effet d’ancrage probable :** sur `cas-13` et `cas-23`, le modèle reprend l’exemple de panne « signalée calmement », ajouté au niveau `faible`, et ignore la gêne ou l’urgence exprimée par le client.
 - **6 écarts restants :** tous portent sur `niveau_mecontentement`. Quatre viennent d’une mauvaise application du barème, deux d’une annotation discutable ou d’une frontière floue (`cas-27`, `cas-28`).
@@ -148,6 +149,7 @@ Les permissions détaillées et les garde-fous d’exécution sont formalisés d
 | | Mesure la stabilité sur N passages (payant en `--live`) | `npm run evaluer -- --live --prompt v2 --passages 3` |
 | | Note un lot déjà journalisé, sans appel au modèle | `npm run evaluer -- --execution-id <uuid>` |
 | | Note ensemble plusieurs lots journalisés, sans appel au modèle | `npm run evaluer -- --execution-ids <uuid1,uuid2,...>` |
+| | Évalue le lot hors échantillon | `CAS_DIR=./cas-hors-echantillon npm run evaluer -- --mock --prompt v2 --passages 3 --lot hors-echantillon` |
 
 **À savoir :**
 
@@ -155,9 +157,10 @@ Les permissions détaillées et les garde-fous d’exécution sont formalisés d
 - `traiter` accepte aussi `--live` à la place de `--mock`.
 - `--passages <N>` vaut 1 par défaut. Les passages partagent un seul budget `MAX_BATCH_COST_EUR`. Si le plafond est atteint pendant une mesure à plusieurs passages, la commande s’arrête sans écrire de rapport et affiche les identifiants des passages complets, à renoter sans repayer.
 - En `--mock`, le score ne mesure pas la qualité de l’agent. Le rapport est écrit dans `output/logs/evaluation-mock.md`.
-- `evaluer` n’écrase jamais un rapport live existant (`resultats/<version>.md`), y compris lors d’une renotation. `resultats/v1.md` et `resultats/v2.md` existent déjà : pour refaire une mesure live, il faut d’abord déplacer le rapport de la version concernée.
+- `evaluer` n’écrase jamais un rapport live existant (`resultats/<version>.md`, ou `resultats/<nom>-<version>.md` avec `--lot <nom>`), y compris lors d’une renotation. `resultats/v1.md` et `resultats/v2.md` existent déjà : pour refaire une mesure live, il faut d’abord déplacer le rapport de la version concernée.
 - `--execution-id` et `--execution-ids` relisent le journal local `output/logs/decisions.jsonl`, qui n’est pas versionné. La version du prompt vient du journal : ces options sont incompatibles avec `--prompt`, `--passages`, `--mock` et `--live`.
 - `--execution-ids` attend au moins 2 lots complets, de même mode, même modèle et même prompt.
+- `--lot <nom>` (minuscules, chiffres et tirets) nomme le rapport, mais ne choisit pas les cas : c’est `CAS_DIR` qui le fait. Rien ne vérifie que les deux correspondent. Pour renoter un lot externe, il faut repasser le même `CAS_DIR` et le même `--lot`, car le journal ne les enregistre pas.
 
 **Kill switch :** avec `AGENT_ENABLED=false`, les commandes de l’agent s’arrêtent avant tout traitement. `typecheck` et `test` ne sont pas concernés.
 
@@ -169,6 +172,16 @@ Kill switch actif (AGENT_ENABLED=false) : exécution interrompue.
 ## Évaluation
 
 Le dossier [`cas/`](cas/) contient **30 demandes fictives** et les résultats attendus ([`cas/attendus.json`](cas/attendus.json)), qui ne sont jamais transmis au modèle. Chaque version est notée sur le lot complet avec la grille pondérée et les critères éliminatoires de [`docs/grille-evaluation.md`](docs/grille-evaluation.md), fixés avant l’implémentation. Une nouvelle version n’est retenue que si son score progresse sans régression sur la conformité logistique ni sur celle du journal.
+
+### Lot hors échantillon
+
+Le dossier [`cas-hors-echantillon/`](cas-hors-echantillon/) contient **15 autres demandes fictives** (`cas-31` à `cas-45`), ajoutées après la clôture de la v2. Il sert à vérifier que les résultats tiennent sur des tickets qui n’ont pas servi à écrire les prompts.
+
+- **Même notation :** mêmes critères, poids et seuils. Le seuil « 8/10 difficiles » du critère 4 est appliqué en pourcentage (80 %), soit 4 des 5 cas difficiles de ce lot.
+- **Rapport séparé :** la mesure live sera écrite dans `resultats/hors-echantillon-v2.md`. La comparaison avec la v1 y est omise, car elle porte sur les 30 cas initiaux.
+- **État :** seul le mode `--mock` a été exécuté. Il valide le harnais, pas la qualité de l’agent.
+
+Pour que ce lot reste utile, ses réponses attendues ne doivent pas servir à modifier les prompts ou l’agent.
 
 ## Documentation
 
@@ -194,9 +207,12 @@ Le dossier [`cas/`](cas/) contient **30 demandes fictives** et les résultats at
 - la mesure de stabilité sur 3 passages live ;
 - le verdict chiffré du 31 décembre 2026 : **`v2 retenue`**.
 
+**Livré depuis `v2.0` :** le [lot hors échantillon](#lot-hors-échantillon) et l’option `--lot`, sans changement de l’agent ni des prompts.
+
+**Prochaine étape :** mesurer la v2 en live sur ce lot. Pour savoir si son *gain* sur la v1 se généralise, il faudra y mesurer aussi la v1.
+
 **Suites possibles, non encore développées :**
 
-- **Généralisation :** ajouter un lot de cas hors échantillon, pour vérifier que le gain de la v2 tient sur des tickets inédits.
 - **Seconde tentative :** transmettre au modèle le motif d’erreur Zod de la première.
 - **Brouillons d’e-mails clients :** rédaction encadrée, toujours soumise à approbation humaine.
 - **Fiche logistique :** quantités précisées pour chaque ligne d’article.

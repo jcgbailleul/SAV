@@ -4,6 +4,7 @@
 > **Projet de référence :** SAV Agent (`v2.0` — CLI TypeScript, Node.js ≥ 24, Zod, Vitest, 0 SDK LLM tiers, 30 cas fictifs, validation humaine obligatoire)  
 > **Résultat de référence mesuré (`v2.0` live, 3 passages) :** **98,8 / 100** à chaque passage (seuil : 85, écart 0), **0 critère éliminatoire**, **312 tests au vert**, **0,084 €** pour 90 cas (0,028 € par passage), **891 ms** de latence moyenne (p95 : 1 110 / 1 455 / 1 148 ms)  
 > **Rappel `v1.0` (live, 1 passage) :** **98,4 / 100** (seuil : 85), **0 critère éliminatoire**, **253 tests au vert**, **0,026 €** pour 30 cas, **856 ms** de latence moyenne (p95 : 1 108 ms)  
+> **Depuis `v2.0` (01/01/2027) :** lot hors échantillon de 15 cas et option `--lot`, **332 tests au vert**, mesure live à faire  
 > **Principe directeur :** *« Le code calcule, le modèle juge, la grille décide. »*
 
 ---
@@ -25,6 +26,7 @@
 | **Étape A2 — Prompt v2 & `--prompt`** | `prompts/v2.md`, `src/cli/options.ts`, option `--prompt` sur `traiter` et `evaluer` | 279/279 tests, une seule section du prompt modifiée |
 | **Étape A3 — Multi-passages & mesure live** | `--passages`, `--execution-ids`, rapport de stabilité, `resultats/v2.md` | 295/295 tests, **98,8 / 100** sur 3 passages (écart 0), 0 éliminatoire, 0,083609 € |
 | **Étape A4 — Analyse, verdict & clôture v2** | 6 causes racines et verdict dans `resultats/v2.md`, `analyse-v2.test.ts`, fusion `--no-ff`, tag `v2.0` | 312/312 tests, **`v2 retenue`** |
+| **Après v2 — Lot hors échantillon** | `cas-hors-echantillon/` (15 cas), option `--lot` sur `evaluer` | 332/332 tests, 3 passages mock, mesure live à faire |
 
 ---
 
@@ -264,8 +266,16 @@ La v2 n’est retenue que si les trois conditions sont remplies :
   git push origin main v2.0
   ```
 
+### Après `v2.0` — Lot hors échantillon et option `--lot`
+* **But :** préparer la mesure de la v2 sur des tickets qui n’ont pas servi à écrire les prompts, sans toucher à l’agent ni aux prompts.
+* **Lot :** `cas-hors-echantillon/`, 15 cas (`cas-31` à `cas-45`) avec leur propre `attendus.json`. Le schéma accepte désormais d’autres dossiers que `cas/`.
+* **`CAS_DIR` choisit les cas, `--lot <nom>` nomme le rapport :** en live, il est écrit dans `resultats/<nom>-<version>.md`, avec le même refus d’écrasement avant tout appel. Rien ne vérifie que les deux correspondent, et le journal ne les enregistre pas : les repasser à l’identique pour renoter.
+* **Pas de comparaison trompeuse :** avec `--lot`, la section « Comparaison avec v1 » disparaît, car ses constantes viennent des 30 cas initiaux.
+* **Critère 4 :** le seuil est calculé en pourcentage (80 %), donc valable ici (4 cas difficiles sur 5), même si le rapport affiche toujours « ≥ 8/10 difficiles ».
+* **Preuve obtenue :** 3 passages mock de 15 cas ; **332/332 tests**. Aucune mesure live à ce stade.
+
 ### Pistes ultérieures (post-v2)
-* **Généralisation :** lot neuf de 10 à 15 tickets hors échantillon, jamais vus pendant la rédaction des prompts.
+* **Mesure live hors échantillon :** v2 sur 3 passages, et v1 sur le même lot pour savoir si le gain se généralise.
 * **Seconde tentative enrichie :** réinjecter le motif d’erreur Zod ou du post-contrôle au 2e essai, au lieu de renvoyer un prompt identique.
 * **Brouillons d’e-mails clients :** toujours bloqués derrière `decider --approuver`.
 * **Fiche logistique :** quantités par ligne d’article.
@@ -273,12 +283,12 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 
 ---
 
-## Synthèse des commandes CLI (projet de référence `v2.0`)
+## Synthèse des commandes CLI (projet de référence `v2.0` + `--lot`)
 
 | Commande | Rôle |
 | :--- | :--- |
 | `npm run typecheck` | Vérification TypeScript stricte (`tsc --noEmit`) |
-| `npm test` | Exécution des 312 tests Vitest (hors réseau, `0 €`) |
+| `npm test` | Exécution des 332 tests Vitest (hors réseau, `0 €`) |
 | `npm run list -- --mock` | Valide la config, le référentiel et liste les 30 cas |
 | `echo '...' \| npm run valider -- cas-01` | Teste la validation Zod et la journalisation des rejets |
 | `npm run enrichir -- cas-12` | Affiche les `FaitsEnrichis` déterministes en JSON (0 appel LLM) |
@@ -291,6 +301,7 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 | `npm run evaluer -- --live --prompt v2 --passages 3` | Enchaîne 3 passages sous un budget partagé et génère `resultats/v2.md` (même refus d’écrasement) ; s’arrête sans rapport si le plafond de coût est atteint |
 | `npm run evaluer -- --execution-id <id>` | Renote un lot déjà journalisé dans `decisions.jsonl` sans repayer |
 | `npm run evaluer -- --execution-ids <uuid1,uuid2,...>` | Renote ensemble au moins 2 lots complets de même mode, modèle et prompt, sans repayer ; incompatible avec `--prompt`, `--passages`, `--mock` et `--live` |
+| `CAS_DIR=./cas-hors-echantillon npm run evaluer -- --mock --prompt v2 --passages 3 --lot hors-echantillon` | Évalue le lot hors échantillon en mock ; avec `--live`, génère `resultats/hors-echantillon-v2.md` |
 | `AGENT_ENABLED=false npm run list` | Vérifie le blocage immédiat par le kill switch (code sortie `1`) |
 
 ---
@@ -325,6 +336,9 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 17. **Worktrees Git et environnement unique de fusion :** vérifier le dossier, la branche et le commit réellement utilisés avant de travailler ou de fusionner (`git worktree list`, `git status -sb`, `git log -1`). Ici, le plan prévoyait un *worktree* dédié, mais A2 à A4 ont été commitées dans le dossier principal, sur la branche `feat/v2` récupérée depuis GitHub. Un autre *worktree*, créé par un outil, était resté sur un commit antérieur à la v2 : y lancer les tests ou la fusion aurait porté sur le mauvais code. À retenir :
     * choisir un seul dossier pour fusionner, taguer et pousser, puis y relancer `npm run typecheck` et `npm test` après la fusion ;
     * garder ce même dossier pour la mesure et la renotation : `.env` et `output/logs/decisions.jsonl` ne sont pas versionnés, donc un nouveau *worktree* ne les contient pas.
+
+### Leçon du lot hors échantillon
+18. **Vérifier ce que le harnais suppose du lot initial avant d’en brancher un autre :** ici, le chemin des cas dans le schéma, le nom du rapport et les constantes de comparaison avec la v1 étaient liés aux 30 premiers cas. Le rapport, même en mock, affiche les réponses attendues des cas ratés : ne pas l’ouvrir dans une session qui travaille sur le prompt ou l’agent.
 
 ---
 
