@@ -276,7 +276,7 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 * **Protection du lot dans Claude Code :** modification de `cas-hors-echantillon/` et lecture de son `attendus.json` interdites (`.claude/settings.json`, `guard.mjs`, `CLAUDE.md` et les deux skills). Le hook est désormais testé par `tests/guard.test.ts` : **346/346 tests**.
 
 ### Pistes ultérieures (post-v2)
-* **Mesure live hors échantillon :** v2 sur 3 passages, et v1 sur le même lot pour savoir si le gain se généralise.
+* **Mesure live hors échantillon :** v2 et v1 sur 3 passages chacune, selon la règle de décision fixée au préalable dans [`docs/plan-hors-echantillon.md`](plan-hors-echantillon.md).
 * **Seconde tentative enrichie :** réinjecter le motif d’erreur Zod ou du post-contrôle au 2e essai, au lieu de renvoyer un prompt identique.
 * **Brouillons d’e-mails clients :** toujours bloqués derrière `decider --approuver`.
 * **Fiche logistique :** quantités par ligne d’article.

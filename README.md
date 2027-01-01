@@ -193,6 +193,7 @@ Pour que ce lot reste utile, ses réponses attendues ne doivent pas servir à mo
 | [`docs/grille-evaluation.md`](docs/grille-evaluation.md) | Grille d’évaluation pondérée (100 %), seuils de réussite et règles d’élimination |
 | [`docs/plan-v1.md`](docs/plan-v1.md) | Plan d’implémentation v1 figé en 7 sous-objectifs (CLI mesurée, garde-fous et passage v2) |
 | [`docs/plan-v2.md`](docs/plan-v2.md) | Plan v2 en 4 étapes (A1 à A4) et règle d’arbitrage fixée avant la mesure |
+| [`docs/plan-hors-echantillon.md`](docs/plan-hors-echantillon.md) | Protocole et règle de décision de la mesure hors échantillon, fixés avant tout appel live |
 | [`docs/methode.md`](docs/methode.md) | Aide-mémoire : méthode suivie de A à Z, commandes et leçons retenues |
 | [`resultats/v1.md`](resultats/v1.md) | Rapport live v1 : scores, critères éliminatoires et causes racines des 8 écarts |
 | [`resultats/v2.md`](resultats/v2.md) | Rapport live v2 : 3 passages, causes racines des 6 écarts, comparaison avec la v1 et verdict |
@@ -209,7 +210,7 @@ Pour que ce lot reste utile, ses réponses attendues ne doivent pas servir à mo
 
 **Livré depuis `v2.0` :** le [lot hors échantillon](#lot-hors-échantillon) et l’option `--lot`, sans changement de l’agent ni des prompts.
 
-**Prochaine étape :** mesurer la v2 en live sur ce lot. Pour savoir si son *gain* sur la v1 se généralise, il faudra y mesurer aussi la v1.
+**Prochaine étape :** mesurer la v2 et la v1 en live sur ce lot, puis appliquer la [règle de décision](docs/plan-hors-echantillon.md) fixée avant la mesure.
 
 **Suites possibles, non encore développées :**
 
