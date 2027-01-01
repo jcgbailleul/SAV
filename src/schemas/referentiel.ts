@@ -105,7 +105,7 @@ export const ResolutionSavSchema = z.strictObject({
 /** Réservé aux tests de schéma (étape 1) et au harnais d'évaluation (étape 6). */
 export const AttenduSchema = z.strictObject({
   id: z.string().regex(/^cas-\d{2}$/),
-  fichier: z.string().regex(/^cas\/cas-\d{2}\.txt$/),
+  fichier: z.string().regex(/^[a-z0-9-]+\/cas-\d{2}\.txt$/),
   difficulte: z.enum(['facile', 'moyen', 'difficile']),
   categorie_attendue: CategorieSchema,
   niveau_mecontentement: NiveauMecontentementSchema,

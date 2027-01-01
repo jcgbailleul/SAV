@@ -33,15 +33,17 @@ import { extrairePrompt } from './options.ts';
 // Usage : voir USAGE.
 
 const USAGE = [
-  'Usage : npm run evaluer -- [--mock | --live] [--prompt <version>] [--passages <N>]',
-  '        npm run evaluer -- --execution-id <uuid>',
-  '        npm run evaluer -- --execution-ids <uuid1,uuid2,...>',
+  'Usage : npm run evaluer -- [--mock | --live] [--prompt <version>] [--passages <N>] [--lot <nom>]',
+  '        npm run evaluer -- --execution-id <uuid> [--lot <nom>]',
+  '        npm run evaluer -- --execution-ids <uuid1,uuid2,...> [--lot <nom>]',
 ].join('\n');
 
 interface Options {
   /** Lots existants à renoter ; vide pour exécuter de nouveaux passages. */
   readonly ids: readonly string[];
   readonly passages: number;
+  /** Nom du lot de cas externe ; `undefined` pour le lot initial. */
+  readonly lot: string | undefined;
   /** Arguments de mode, à transmettre à `chargerConfig`. */
   readonly mode: string[];
 }
@@ -51,6 +53,7 @@ function lireOptions(args: readonly string[]): Options {
     'execution-id'?: string;
     'execution-ids'?: string[];
     passages?: string[];
+    lot?: string[];
     mock?: boolean;
     live?: boolean;
   };
@@ -62,6 +65,7 @@ function lireOptions(args: readonly string[]): Options {
         // `multiple` sert à détecter les répétitions, que parseArgs résoudrait sinon en silence.
         'execution-ids': { type: 'string', multiple: true },
         passages: { type: 'string', multiple: true },
+        lot: { type: 'string', multiple: true },
         mock: { type: 'boolean' },
         live: { type: 'boolean' },
       },
@@ -72,9 +76,14 @@ function lireOptions(args: readonly string[]): Options {
   const refuser = (message: string): never => {
     throw new ErreurConfig(`${message}\n${USAGE}`);
   };
-  const { 'execution-id': id, 'execution-ids': listes, passages, mock, live } = valeurs;
+  const { 'execution-id': id, 'execution-ids': listes, passages, lot: lots, mock, live } = valeurs;
   if (listes && listes.length > 1) refuser('--execution-ids : option répétée, une seule liste attendue.');
   if (passages && passages.length > 1) refuser('--passages : option répétée, une seule valeur attendue.');
+  if (lots && lots.length > 1) refuser('--lot : option répétée, un seul nom attendu.');
+  const lot = lots?.[0];
+  if (lot !== undefined && !/^[a-z0-9-]+$/.test(lot)) {
+    refuser(`--lot : minuscules, chiffres et tirets attendus, reçu « ${lot} ».`);
+  }
 
   const mode = [...(mock ? ['--mock'] : []), ...(live ? ['--live'] : [])];
   if (id === undefined && listes === undefined) {
@@ -83,7 +92,7 @@ function lireOptions(args: readonly string[]): Options {
     if (!/^[1-9]\d*$/.test(brut) || !Number.isSafeInteger(nombre)) {
       refuser(`--passages : entier supérieur ou égal à 1 attendu, reçu « ${brut} ».`);
     }
-    return { ids: [], passages: nombre, mode };
+    return { ids: [], passages: nombre, lot, mode };
   }
 
   if (id !== undefined && listes) refuser('--execution-id et --execution-ids sont incompatibles.');
@@ -96,13 +105,13 @@ function lireOptions(args: readonly string[]): Options {
   if (listes && ids.length < 2) {
     refuser('--execution-ids : au moins 2 UUID attendus ; utiliser --execution-id pour un lot unique.');
   }
-  return { ids, passages: ids.length, mode };
+  return { ids, passages: ids.length, lot, mode };
 }
 
 /** Le rapport versionné est réservé aux mesures réelles. */
-const cheminRapport = (mode: ModeLlm, promptVersion: string, outputDir: string): string =>
+const cheminRapport = (mode: ModeLlm, promptVersion: string, outputDir: string, lot: string | undefined): string =>
   mode === 'live'
-    ? path.join(RACINE_PROJET, 'resultats', `${promptVersion}.md`)
+    ? path.join(RACINE_PROJET, 'resultats', `${lot === undefined ? '' : `${lot}-`}${promptVersion}.md`)
     : path.join(outputDir, 'logs', 'evaluation-mock.md');
 
 async function executerLot(
@@ -227,7 +236,7 @@ function listerNonApprouves(outputDir: string): string[] {
 
 async function main(): Promise<void> {
   const { version, reste } = extrairePrompt(process.argv.slice(2));
-  const { ids, passages, mode: argsMode } = lireOptions(reste);
+  const { ids, passages, lot: nomLot, mode: argsMode } = lireOptions(reste);
   const relecture = ids.length > 0;
   if (relecture && version !== undefined) {
     throw new ErreurConfig(
@@ -241,7 +250,7 @@ async function main(): Promise<void> {
   const referentiel = chargerReferentiel(config.referentielDir);
 
   if (!relecture && config.mode === 'live') {
-    exigerRapportAbsent(cheminRapport('live', versionDemandee, config.outputDir));
+    exigerRapportAbsent(cheminRapport('live', versionDemandee, config.outputDir, nomLot));
   }
   const executionIds = relecture
     ? ids
@@ -266,9 +275,11 @@ async function main(): Promise<void> {
   const [premier] = notes;
   if (!premier) throw new Error('Aucun passage à noter');
   const { mode, promptVersion } = premier.meta;
-  const chemin = cheminRapport(mode, promptVersion, config.outputDir);
+  const chemin = cheminRapport(mode, promptVersion, config.outputDir, nomLot);
   const rapport =
-    notes.length > 1 ? construireRapportStabilite(notes) : construireRapport(premier.evaluation, premier.meta);
+    notes.length > 1
+      ? construireRapportStabilite(notes, nomLot)
+      : construireRapport(premier.evaluation, premier.meta, nomLot);
   ecrireRapport(chemin, rapport, { ecraser: mode === 'mock' });
 
   for (const [index, { evaluation, meta }] of notes.entries()) {

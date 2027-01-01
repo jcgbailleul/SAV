@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RACINE_PROJET } from '../src/config.ts';
 import { chargerCas, chargerJson, chargerReferentiel } from '../src/data/loader.ts';
-import { AttendusSchema, CommandeSchema, ProduitSchema } from '../src/schemas/referentiel.ts';
+import { AttenduSchema, AttendusSchema, CommandeSchema, ProduitSchema } from '../src/schemas/referentiel.ts';
 
 const casDir = path.join(RACINE_PROJET, 'cas');
 const referentiel = chargerReferentiel(path.join(RACINE_PROJET, 'data/referentiel'));
@@ -50,5 +50,19 @@ describe('garde-fous des schémas', () => {
   it('accepte date_livraison à null mais pas une date impossible', () => {
     expect(CommandeSchema.safeParse({ ...commande, date_livraison: null }).success).toBe(true);
     expect(CommandeSchema.safeParse({ ...commande, date_livraison: '2026-02-31' }).success).toBe(false);
+  });
+
+  it.each([
+    ['cas/cas-01.txt', true],
+    ['cas-hors-echantillon/cas-31.txt', true],
+    ['cas-31.txt', false],
+    ['/cas-31.txt', false],
+    ['../cas-31.txt', false],
+    ['Cas/cas-31.txt', false],
+    ['lots/externe/cas-31.txt', false],
+    ['cas/cas-1.txt', false],
+    ['cas/cas-31.json', false],
+  ])('attendu.fichier « %s » : valide = %s', (fichier, valide) => {
+    expect(AttenduSchema.shape.fichier.safeParse(fichier).success).toBe(valide);
   });
 });

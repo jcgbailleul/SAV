@@ -89,7 +89,11 @@ function decrireEchec(note: NoteCas): string {
   return `${titrerCas(note)}\n\n${ecarts}\n\n${expliquer(note.entree)}`;
 }
 
-export function construireRapport(evaluation: Evaluation, meta: Metadonnees): string {
+/** `lot` nomme un lot de cas externe ; absent pour le lot initial. */
+const titrer = (promptVersion: string, lot: string | undefined): string =>
+  `# Résultats de l’évaluation — ${promptVersion}${lot === undefined ? '' : ` (lot ${lot})`}`;
+
+export function construireRapport(evaluation: Evaluation, meta: Metadonnees, lot?: string): string {
   const { cas, criteres, eliminatoires, scoreGlobal, disqualifie } = evaluation;
   const echecs = cas.filter(({ reussi }) => !reussi);
   const rejets = cas.filter(({ entree }) => entree?.statut === 'rejete').length;
@@ -115,7 +119,7 @@ export function construireRapport(evaluation: Evaluation, meta: Metadonnees): st
   });
 
   const sections = [
-    `# Résultats de l’évaluation — ${meta.promptVersion}`,
+    titrer(meta.promptVersion, lot),
     ...(meta.mode === 'mock'
       ? ['> **Mode mock :** réponses fixes, ce score ne mesure pas la qualité de l’agent.']
       : []),
@@ -241,8 +245,11 @@ function decrireEchecMulti(notes: readonly NoteCas[]): string {
   return [titrerCas(notes[0]!), ecarts, ...explications].join('\n\n');
 }
 
-/** Rapport de plusieurs passages indépendants d'une même version, sur les mêmes cas. */
-export function construireRapportStabilite(passages: readonly Passage[]): string {
+/**
+ * Rapport de plusieurs passages indépendants d'une même version, sur les mêmes cas.
+ * La référence v1 porte sur le lot initial : aucune comparaison pour un lot externe.
+ */
+export function construireRapportStabilite(passages: readonly Passage[], lot?: string): string {
   const [premier] = passages;
   if (!premier || passages.length < 2) throw new Error('Rapport de stabilité : au moins 2 passages attendus');
   const { mode, modele, promptVersion } = premier.meta;
@@ -288,7 +295,7 @@ export function construireRapportStabilite(passages: readonly Passage[]): string
     .filter((notes) => notes.some(({ reussi }) => !reussi));
 
   const sections = [
-    `# Résultats de l’évaluation — ${promptVersion}`,
+    titrer(promptVersion, lot),
     ...(mode === 'mock' ? ['> **Mode mock :** réponses fixes, ce score ne mesure pas la qualité de l’agent.'] : []),
     `**Score global moyen : ${nombre(scores.moyenne, 2)} / 100** sur ${total} passages (seuil : ${SEUIL_GLOBAL}). Verdict : **${verdict}**.`,
     `Mode ${mode}, modèle \`${modele}\`, \`prompt_version\` \`${promptVersion}\`, ${casParPassage} cas par passage.`,
@@ -326,23 +333,27 @@ export function construireRapportStabilite(passages: readonly Passage[]): string
     violations.length > 0
       ? tableau(['Passage', 'Critère', 'Détail'], violations)
       : 'Aucun critère éliminatoire déclenché.',
-    '## Comparaison avec v1',
-    tableau(
-      ['Mesure', 'v1 (1 passage)', `${promptVersion} (moyenne)`, `${promptVersion} (pire passage)`, 'Régression au pire passage'],
-      [
-        comparer('Score global', REFERENCE_V1.score, scores, ''),
-        comparer('2. Logistique', REFERENCE_V1.logistique, logistique, ' %'),
-        comparer('5. Journal', REFERENCE_V1.journal, journal, ' %'),
-        [
-          'Éliminatoires déclenchés',
-          `${REFERENCE_V1.eliminatoires}/4`,
-          nombre(declenches.moyenne, 2),
-          `${declenches.max}/4`,
-          declenches.max > REFERENCE_V1.eliminatoires ? '**oui**' : 'non',
-        ],
-      ],
-    ),
-    'v1 n’a été mesurée que sur un passage : sa propre variabilité est inconnue.',
+    ...(lot === undefined
+      ? [
+        '## Comparaison avec v1',
+        tableau(
+          ['Mesure', 'v1 (1 passage)', `${promptVersion} (moyenne)`, `${promptVersion} (pire passage)`, 'Régression au pire passage'],
+          [
+            comparer('Score global', REFERENCE_V1.score, scores, ''),
+            comparer('2. Logistique', REFERENCE_V1.logistique, logistique, ' %'),
+            comparer('5. Journal', REFERENCE_V1.journal, journal, ' %'),
+            [
+              'Éliminatoires déclenchés',
+              `${REFERENCE_V1.eliminatoires}/4`,
+              nombre(declenches.moyenne, 2),
+              `${declenches.max}/4`,
+              declenches.max > REFERENCE_V1.eliminatoires ? '**oui**' : 'non',
+            ],
+          ],
+        ),
+        'v1 n’a été mesurée que sur un passage : sa propre variabilité est inconnue.',
+        ]
+      : []),
     '## Stabilité cas par cas',
     instables.length > 0
       ? tableau(

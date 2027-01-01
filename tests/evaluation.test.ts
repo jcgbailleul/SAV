@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -244,16 +245,25 @@ describe('rapport', () => {
     expect(rapport).toContain('**Sortie rejetée :** `incoherence_faits`');
     expect(rapport).toContain('- refusé');
   });
+
+  it('ne change que le titre quand un lot est nommé', () => {
+    const evaluation = noter(donnees(lotParfait()));
+    const defaut = construireRapport(evaluation, meta);
+    const titre = '# Résultats de l’évaluation — v1';
+    expect(defaut.startsWith(`${titre}\n\n`)).toBe(true);
+    expect(construireRapport(evaluation, meta, 'externe')).toBe(defaut.replace(titre, `${titre} (lot externe)`));
+  });
 });
 
 describe('rapport de stabilité', () => {
   const ids = [EXECUTION, '7a1c9f04-52de-4b36-8f1a-0c9d3e5b7a21', 'c4e2d6b8-1f3a-4c5d-9e7f-6a8b0c2d4e13'];
-  const construire = (lots: EntreeJournal[][]) =>
+  const construire = (lots: EntreeJournal[][], nomLot?: string) =>
     construireRapportStabilite(
       lots.map((lot, i) => ({
         evaluation: noter(donnees(lot)),
         meta: { executionId: ids[i]!, mode: 'live', modele: 'test', promptVersion: 'v2', debut: 'x' },
       })),
+      nomLot,
     );
   const rate = () => avec('cas-01', accepter(attendu('cas-01'), { categorie: 'LIVRAISON', justification: 'Mal lu.' }));
 
@@ -273,6 +283,19 @@ describe('rapport de stabilité', () => {
     expect(rapport).toContain('| 99,17 | 100,00 | 99,72 | **0,83** | **0,090000 €** |');
     expect(rapport).toContain('| Score global | 98,4 | 99,72 | 99,17 | non |');
     expect(rapport).toContain('seuil global atteint à chaque passage');
+  });
+
+  it('omet la comparaison avec v1 pour un lot externe, sans toucher au reste', () => {
+    const lots = [lotParfait(), rate(), lotParfait()];
+    const defaut = construire(lots);
+    const titre = '# Résultats de l’évaluation — v2';
+    expect(defaut.startsWith(`${titre}\n\n`)).toBe(true);
+    const debut = defaut.indexOf('## Comparaison avec v1');
+    const fin = defaut.indexOf('## Stabilité cas par cas');
+    expect(debut).toBeGreaterThan(0);
+    expect(defaut.slice(debut, fin)).toContain('sa propre variabilité est inconnue');
+    const attenduExterne = (defaut.slice(0, debut) + defaut.slice(fin)).replace(titre, `${titre} (lot externe)`);
+    expect(construire(lots, 'externe')).toBe(attenduExterne);
   });
 
   it('liste un cas instable et le détaille au format des cas ratés', () => {
@@ -439,6 +462,45 @@ describe('fichiers et CLI evaluer', { timeout: 30_000 }, () => {
     expect(status).toBe(1);
     expect(stderr).toContain('écrasement refusé');
     expect(existsSync(journal())).toBe(false);
+  });
+
+  it('accepte --lot en exécution comme en relecture', () => {
+    expect(cli(['--mock', '--lot', 'lot-2']).status).toBe(0);
+    const premier = readFileSync(rapport(), 'utf8');
+    expect(premier.split('\n')[0]).toMatch(/ \(lot lot-2\)$/);
+    rmSync(rapport());
+    expect(cli(['--execution-id', executionId(), '--lot', 'lot-2']).status).toBe(0);
+    expect(readFileSync(rapport(), 'utf8')).toBe(premier);
+  });
+
+  it.each(['', 'Lot', 'lot_2', 'a/b', '../v1', 'été'])('refuse --lot=%s avant toute exécution', (valeur) => {
+    const { status, stderr } = cli(['--mock', `--lot=${valeur}`]);
+    expect(status).toBe(1);
+    expect(stderr).toContain('--lot : minuscules, chiffres et tirets attendus');
+    expect(existsSync(journal())).toBe(false);
+  });
+
+  it('refuse --lot répété', () => {
+    const { status, stderr } = cli(['--mock', '--lot', 'a', '--lot', 'a']);
+    expect(status).toBe(1);
+    expect(stderr).toContain('--lot : option répétée');
+    expect(existsSync(journal())).toBe(false);
+  });
+
+  it('refuse d’écraser le rapport live d’un lot avant tout appel', () => {
+    const lot = `test-${randomUUID()}`;
+    const chemin = path.join(RACINE_PROJET, 'resultats', `${lot}-v1.md`);
+    const env = { LLM_PROVIDER: 'deepseek', LLM_API_KEY: 'factice', MAX_BATCH_COST_EUR: '0.0000001' };
+    try {
+      writeFileSync(chemin, 'existant', { flag: 'wx' });
+      const { status, stderr } = cli(['--live', '--prompt', 'v1', '--lot', lot], env);
+      expect(status).toBe(1);
+      expect(stderr).toContain(`${chemin} : existe déjà, écrasement refusé`);
+      expect(readFileSync(chemin, 'utf8')).toBe('existant');
+      expect(existsSync(journal())).toBe(false);
+    } finally {
+      rmSync(chemin, { force: true });
+    }
   });
 
   it('respecte le kill switch', () => {
