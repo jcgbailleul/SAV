@@ -18,7 +18,7 @@ cas/*.txt → enrichir → LLM → Zod + contrôle → decisions.jsonl → decid
 | Phase 2 | Socle Claude Code : consignes, garde-fous et skills du projet | Terminée |
 | Phase 3 | v1 en ligne de commande, 7 étapes sur 7 ([plan](docs/plan-v1.md)) | Terminée |
 | Phase 4 | v2 : calibration et stabilité, 4 étapes sur 4, A1 à A4 ([plan](docs/plan-v2.md)) | Terminée, `v2 retenue` |
-| Après v2 | Lot hors échantillon de 15 cas et option `--lot` | Harnais prêt, mesure live à faire |
+| Après v2 | Lot hors échantillon de 15 cas et option `--lot` ([règle de décision](docs/plan-hors-echantillon.md)) | Mesuré en live, `généralisation confirmée` |
 
 ### Résultats mesurés en `--live`
 
@@ -45,8 +45,8 @@ Le code est couvert par 346 tests Vitest, tous réussis (312 au tag `v2.0`).
 **Limites honnêtes :**
 
 - **Gain modeste :** +0,4 point, soit 2 cas nets sur 30, pour un coût par cas en hausse d’environ 8 %.
-- **Généralisation non prouvée :** la règle à l’origine du gain a été écrite après lecture des échecs v1, sur ce même lot fermé de 30 cas. Un [lot hors échantillon](#lot-hors-échantillon) est prêt pour le vérifier, mais n’a pas encore été mesuré en live.
-- **Stabilité limitée à ce lot :** l’écart nul montre que les résultats se reproduisent sur ces 30 tickets, pas qu’ils tiennent sur d’autres. La v1 n’a pas été mesurée sur 3 passages : sa propre variabilité est inconnue.
+- **Généralisation vérifiée sur un petit lot seulement :** la règle à l’origine du gain a été écrite après lecture des échecs v1 sur ces 30 cas. Sur les 15 cas du [lot hors échantillon](#lot-hors-échantillon), la v2 obtient 100 / 100 et la v1 99,33 : un indice favorable, pas une preuve.
+- **Stabilité limitée aux tickets testés :** l’écart de la v2 est nul sur les deux lots, ce qui ne garantit rien sur d’autres demandes. La v1 n’a été mesurée sur 3 passages que sur le lot hors échantillon (écart 0,40).
 - **Effet d’ancrage probable :** sur `cas-13` et `cas-23`, le modèle reprend l’exemple de panne « signalée calmement », ajouté au niveau `faible`, et ignore la gêne ou l’urgence exprimée par le client.
 - **6 écarts restants :** tous portent sur `niveau_mecontentement`. Quatre viennent d’une mauvaise application du barème, deux d’une annotation discutable ou d’une frontière floue (`cas-27`, `cas-28`).
 
@@ -178,8 +178,24 @@ Le dossier [`cas/`](cas/) contient **30 demandes fictives** et les résultats at
 Le dossier [`cas-hors-echantillon/`](cas-hors-echantillon/) contient **15 autres demandes fictives** (`cas-31` à `cas-45`), ajoutées après la clôture de la v2. Il sert à vérifier que les résultats tiennent sur des tickets qui n’ont pas servi à écrire les prompts.
 
 - **Même notation :** mêmes critères, poids et seuils. Le seuil « 8/10 difficiles » du critère 4 est appliqué en pourcentage (80 %), soit 4 des 5 cas difficiles de ce lot.
-- **Rapport séparé :** la mesure live sera écrite dans `resultats/hors-echantillon-v2.md`. La comparaison avec la v1 y est omise, car elle porte sur les 30 cas initiaux.
-- **État :** seul le mode `--mock` a été exécuté. Il valide le harnais, pas la qualité de l’agent.
+- **Rapports séparés :** un rapport par version, dans `resultats/hors-echantillon-v1.md` et `resultats/hors-echantillon-v2.md`.
+
+Résultats live du 1er janvier 2027, avec `deepseek-flash` :
+
+| Mesure (15 cas, 3 passages) | v1 | v2 |
+| :--- | :--- | :--- |
+| Score global par passage | 99,6 / 99,2 / 99,2 | **100 / 100 / 100** |
+| Score moyen (écart) | 99,33 (0,40) | **100,00** (0,00) |
+| `niveau_mecontentement` exact | 14, 13 et 13 sur 15 | 15 sur 15 à chaque passage |
+| Autres champs notés | 100 % | 100 % |
+| Critères éliminatoires déclenchés | 0 sur 4 à chaque passage | 0 sur 4 à chaque passage |
+| Coût total (majorant) | 0,038538 € | 0,041716 € |
+
+Selon la [règle fixée avant la mesure](docs/plan-hors-echantillon.md), les verdicts sont **`généralisation confirmée`** et **`gain retrouvé`**. Trois réserves :
+
+- **Écart faible :** il tient à 1 ou 2 cas par passage.
+- **Lot peut-être trop facile :** il distingue mal les deux versions et ne montre pas où la v2 échoue.
+- **Comparaison qui peut avantager la v2 :** les réponses attendues ont été relues avec l’échelle de mécontentement que reprend le prompt v2, et non celle de la v1.
 
 Pour que ce lot reste utile, ses réponses attendues ne doivent pas servir à modifier les prompts ou l’agent.
 
@@ -197,6 +213,8 @@ Pour que ce lot reste utile, ses réponses attendues ne doivent pas servir à mo
 | [`docs/methode.md`](docs/methode.md) | Aide-mémoire : méthode suivie de A à Z, commandes et leçons retenues |
 | [`resultats/v1.md`](resultats/v1.md) | Rapport live v1 : scores, critères éliminatoires et causes racines des 8 écarts |
 | [`resultats/v2.md`](resultats/v2.md) | Rapport live v2 : 3 passages, causes racines des 6 écarts, comparaison avec la v1 et verdict |
+| [`resultats/hors-echantillon-v2.md`](resultats/hors-echantillon-v2.md) | Rapport live v2 hors échantillon : 3 passages, comparaison avec la v1, verdicts et réserves |
+| [`resultats/hors-echantillon-v1.md`](resultats/hors-echantillon-v1.md) | Rapport live v1 hors échantillon : 3 passages. Contient des réponses attendues, à ne pas lire avant de modifier un prompt |
 
 ## Feuille de route
 
@@ -208,12 +226,11 @@ Pour que ce lot reste utile, ses réponses attendues ne doivent pas servir à mo
 - la mesure de stabilité sur 3 passages live ;
 - le verdict chiffré du 31 décembre 2026 : **`v2 retenue`**.
 
-**Livré depuis `v2.0` :** le [lot hors échantillon](#lot-hors-échantillon) et l’option `--lot`, sans changement de l’agent ni des prompts.
-
-**Prochaine étape :** mesurer la v2 et la v1 en live sur ce lot, puis appliquer la [règle de décision](docs/plan-hors-echantillon.md) fixée avant la mesure.
+**Livré depuis `v2.0` :** le [lot hors échantillon](#lot-hors-échantillon) et l’option `--lot`, sans changement de l’agent ni des prompts, puis la mesure live de la v1 et de la v2 sur ce lot.
 
 **Suites possibles, non encore développées :**
 
+- **Lot plus difficile :** des tickets plus ambigus, pour trouver les limites de la v2.
 - **Seconde tentative :** transmettre au modèle le motif d’erreur Zod de la première.
 - **Brouillons d’e-mails clients :** rédaction encadrée, toujours soumise à approbation humaine.
 - **Fiche logistique :** quantités précisées pour chaque ligne d’article.
