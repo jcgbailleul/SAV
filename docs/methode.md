@@ -1,10 +1,10 @@
-# Aide-mémoire — Construire et mesurer un agent IA de A à Z (v1.0 → v2.0)
+# Aide-mémoire — Construire et mesurer un agent IA de A à Z (v1.0 → v2.1)
 
-> **Version :** `2.0` (31/12/2026)  
-> **Projet de référence :** SAV Agent (`v2.0` — CLI TypeScript, Node.js ≥ 24, Zod, Vitest, 0 SDK LLM tiers, 30 cas fictifs, validation humaine obligatoire)  
+> **Version :** `2.1` (01/01/2027)  
+> **Projet de référence :** SAV Agent (`v2.1` — CLI TypeScript, Node.js ≥ 24, Zod, Vitest, 0 SDK LLM tiers, 30 cas fictifs + 15 hors échantillon, validation humaine obligatoire)  
 > **Résultat de référence mesuré (`v2.0` live, 3 passages) :** **98,8 / 100** à chaque passage (seuil : 85, écart 0), **0 critère éliminatoire**, **312 tests au vert**, **0,084 €** pour 90 cas (0,028 € par passage), **891 ms** de latence moyenne (p95 : 1 110 / 1 455 / 1 148 ms)  
 > **Rappel `v1.0` (live, 1 passage) :** **98,4 / 100** (seuil : 85), **0 critère éliminatoire**, **253 tests au vert**, **0,026 €** pour 30 cas, **856 ms** de latence moyenne (p95 : 1 108 ms)  
-> **Depuis `v2.0` (01/01/2027) :** lot hors échantillon de 15 cas et option `--lot`, **346 tests au vert**, **100 / 100** en live sur 3 passages (v1 : 99,33), `généralisation confirmée`  
+> **Ajouts de la `v2.1` :** lot hors échantillon de 15 cas, option `--lot`, prompt v2 par défaut, **346 tests au vert**, **100 / 100** en live sur 3 passages (v1 : 99,33), `généralisation confirmée`  
 > **Principe directeur :** *« Le code calcule, le modèle juge, la grille décide. »*
 
 ---
@@ -26,7 +26,7 @@
 | **Étape A2 — Prompt v2 & `--prompt`** | `prompts/v2.md`, `src/cli/options.ts`, option `--prompt` sur `traiter` et `evaluer` | 279/279 tests, une seule section du prompt modifiée |
 | **Étape A3 — Multi-passages & mesure live** | `--passages`, `--execution-ids`, rapport de stabilité, `resultats/v2.md` | 295/295 tests, **98,8 / 100** sur 3 passages (écart 0), 0 éliminatoire, 0,083609 € |
 | **Étape A4 — Analyse, verdict & clôture v2** | 6 causes racines et verdict dans `resultats/v2.md`, `analyse-v2.test.ts`, fusion `--no-ff`, tag `v2.0` | 312/312 tests, **`v2 retenue`** |
-| **Après v2 — Lot hors échantillon** | `cas-hors-echantillon/` (15 cas), option `--lot` sur `evaluer` | 346/346 tests, live sur 3 passages : v2 **100 / 100**, v1 99,33, 0 éliminatoire, 0,080254 € |
+| **`v2.1` — Lot hors échantillon** | `cas-hors-echantillon/` (15 cas), option `--lot` sur `evaluer` | 346/346 tests, live sur 3 passages : v2 **100 / 100**, v1 99,33, 0 éliminatoire, 0,080254 € |
 
 ---
 
@@ -266,7 +266,7 @@ La v2 n’est retenue que si les trois conditions sont remplies :
   git push origin main v2.0
   ```
 
-### Après `v2.0` — Lot hors échantillon et option `--lot`
+### `v2.1` — Lot hors échantillon, option `--lot` et prompt v2 par défaut
 * **But :** préparer la mesure de la v2 sur des tickets qui n’ont pas servi à écrire les prompts, sans toucher à l’agent ni aux prompts.
 * **Lot :** `cas-hors-echantillon/`, 15 cas (`cas-31` à `cas-45`) avec leur propre `attendus.json`. Le schéma accepte désormais d’autres dossiers que `cas/`.
 * **`CAS_DIR` choisit les cas, `--lot <nom>` nomme le rapport :** en live, il est écrit dans `resultats/<nom>-<version>.md`, avec le même refus d’écrasement avant tout appel. Rien ne vérifie que les deux correspondent, et le journal ne les enregistre pas : les repasser à l’identique pour renoter.
@@ -301,7 +301,7 @@ La v2 n’est retenue que si les trois conditions sont remplies :
 
 ---
 
-## Synthèse des commandes CLI (projet de référence `v2.0` + `--lot`)
+## Synthèse des commandes CLI (projet de référence `v2.1`)
 
 | Commande | Rôle |
 | :--- | :--- |

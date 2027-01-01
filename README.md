@@ -10,7 +10,7 @@ cas/*.txt → enrichir → LLM → Zod + contrôle → decisions.jsonl → decid
 
 ## État d’avancement
 
-**Version actuelle : `v2.0`** (tag Git), 31 décembre 2026. Toutes les données sont fictives.
+**Version actuelle : `v2.1`** (tag Git), 1er janvier 2027. Toutes les données sont fictives.
 
 | Phase | Contenu | Statut |
 | :--- | :--- | :---: |
@@ -18,7 +18,7 @@ cas/*.txt → enrichir → LLM → Zod + contrôle → decisions.jsonl → decid
 | Phase 2 | Socle Claude Code : consignes, garde-fous et skills du projet | Terminée |
 | Phase 3 | v1 en ligne de commande, 7 étapes sur 7 ([plan](docs/plan-v1.md)) | Terminée |
 | Phase 4 | v2 : calibration et stabilité, 4 étapes sur 4, A1 à A4 ([plan](docs/plan-v2.md)) | Terminée, `v2 retenue` |
-| Après v2 | Lot hors échantillon de 15 cas et option `--lot` ([règle de décision](docs/plan-hors-echantillon.md)) | Mesuré en live, `généralisation confirmée` |
+| `v2.1` | Lot hors échantillon de 15 cas, option `--lot` et prompt v2 par défaut ([règle de décision](docs/plan-hors-echantillon.md)) | Mesuré en live, `généralisation confirmée` |
 
 ### Résultats mesurés en `--live`
 
@@ -226,7 +226,11 @@ Pour que ce lot reste utile, ses réponses attendues ne doivent pas servir à mo
 - la mesure de stabilité sur 3 passages live ;
 - le verdict chiffré du 31 décembre 2026 : **`v2 retenue`**.
 
-**Livré depuis `v2.0` :** le [lot hors échantillon](#lot-hors-échantillon) et l’option `--lot`, sans changement de l’agent ni des prompts, puis la mesure live de la v1 et de la v2 sur ce lot.
+**Livré en `v2.1` :**
+
+- le [lot hors échantillon](#lot-hors-échantillon) et l’option `--lot` ;
+- la mesure live de la v1 et de la v2 sur ce lot, avec des prompts inchangés ;
+- le prompt v2 utilisé par défaut.
 
 **Suites possibles, non encore développées :**
 
