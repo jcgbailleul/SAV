@@ -5,13 +5,18 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { journaliserDecision, lireValidations } from '../src/agent/journal.ts';
 import { RACINE_PROJET } from '../src/config.ts';
-import { chargerReferentiel } from '../src/data/loader.ts';
+import { chargerCas, chargerReferentiel } from '../src/data/loader.ts';
 import type { Ticket } from '../src/data/loader.ts';
+import { enrichir } from '../src/enrichissement/enrichir.ts';
 import type { Decision } from '../src/schemas/decision.ts';
+import type { Modifications, OptionsValidation } from '../src/validation/dispatchSimule.ts';
 import {
   appliquerValidation,
+  AVERTISSEMENT_EXCEPTION,
   CONSIGNE_LITHIUM,
   CONSIGNE_RENFORCE,
+  controlerModification,
+  ErreurControle,
   ErreurValidation,
 } from '../src/validation/dispatchSimule.ts';
 
@@ -76,8 +81,8 @@ const rejeter = (executionId = LOT_1) =>
     sortie_brute: '',
   });
 
-const valider = (choix: 'APPROVED' | 'REJECTED', modifs: Partial<Ticket> = {}) =>
-  appliquerValidation(choix, { ...ticket, ...modifs }, referentiel, outputDir);
+const valider = (choix: 'APPROVED' | 'REJECTED', modifs: Partial<Ticket> = {}, options?: OptionsValidation) =>
+  appliquerValidation(choix, { ...ticket, ...modifs }, referentiel, outputDir, options);
 const lireFiche = (dossier: string) =>
   JSON.parse(readFileSync(path.join(outputDir, dossier, 'cas-01.json'), 'utf8'));
 const fichesEcrites = () =>
@@ -191,6 +196,161 @@ describe('appliquerValidation', () => {
     expect(readFileSync(path.join(outputDir, 'logistique', 'cas-01.json'), 'utf8')).toBe('original');
     expect(lireValidations(outputDir)).toEqual([]);
     expect(existsSync(path.join(outputDir, 'emails', 'cas-01.json'))).toBe(false);
+  });
+});
+
+describe('appliquerValidation : motif et modifications', () => {
+  const approuverAvec = (modifications: Modifications) => valider('APPROVED', {}, { modifications });
+  const lireDecisionsBrutes = () => readFileSync(path.join(outputDir, 'logs', 'decisions.jsonl'), 'utf8');
+
+  it('trace le motif du refus, sans en exiger un', () => {
+    accepter(panne);
+    valider('REJECTED', {}, { motif: ' Action inadaptée ' });
+    accepter(panne, LOT_2);
+    valider('REJECTED');
+    const [motive, simple] = lireValidations(outputDir);
+    expect(motive).toMatchObject({ statut: 'REJECTED', motif: 'Action inadaptée' });
+    expect(simple).not.toHaveProperty('motif');
+  });
+
+  it('écrit la décision finale dans les fiches et laisse decisions.jsonl intact', () => {
+    accepter(panne);
+    const avant = lireDecisionsBrutes();
+    approuverAvec({
+      categorie: 'LIVRAISON',
+      type_action: 'PRISE_EN_CHARGE_LIVRAISON',
+      niveau_mecontentement: 'moyen',
+      justification: 'Casse constatée à la réception.',
+    });
+
+    const finale = { ...livraison, niveau_mecontentement: 'moyen', justification: 'Casse constatée à la réception.' };
+    expect(lireFiche('emails').decision).toEqual(finale);
+    expect(lireFiche('logistique')).toMatchObject({
+      type_action: 'PRISE_EN_CHARGE_LIVRAISON',
+      justification: 'Casse constatée à la réception.',
+    });
+    expect(lireValidations(outputDir)).toMatchObject([{ statut: 'APPROVED', decision_modifiee: finale }]);
+    expect(lireDecisionsBrutes()).toBe(avant);
+  });
+
+  it('suit la suggestion logistique finale, retirée ou ajoutée', () => {
+    accepter(panne);
+    approuverAvec({ suggestion_logistique: false });
+    expect(fichesEcrites()).toEqual(['emails/cas-01.json']);
+
+    rmSync(outputDir, { recursive: true });
+    accepter({ ...panne, suggestion_logistique: false });
+    approuverAvec({ suggestion_logistique: true });
+    expect(fichesEcrites()).toEqual(['emails/cas-01.json', 'logistique/cas-01.json']);
+  });
+
+  it.each<[string, Modifications]>([
+    ['aucun champ', {}],
+    ['valeurs identiques', { categorie: panne.categorie, suggestion_logistique: true }],
+    ['espaces autour de la justification', { justification: `  ${panne.justification} ` }],
+    ['champ indéfini', { categorie: undefined }],
+  ])('ne trace pas de modification sans différence réelle : %s', (_nom, modifications) => {
+    accepter(panne);
+    approuverAvec(modifications);
+    expect(lireValidations(outputDir)[0]).not.toHaveProperty('decision_modifiee');
+    expect(lireFiche('emails').decision).toEqual(panne);
+  });
+
+  it.each<[string, () => unknown, string]>([
+    ['modification interdite', () => approuverAvec({ type_action: 'REPONSE_INFORMATION' }), "interdite pour l'action"],
+    ['motif vide', () => valider('REJECTED', {}, { motif: ' ' }), 'motif vide'],
+    ['motif sur une approbation', () => valider('APPROVED', {}, { motif: 'x' }), 'réservé à un refus'],
+    ['modifications sur un refus', () => valider('REJECTED', {}, { modifications: {} }), 'réservées à une approbation'],
+  ])('bloque sans rien écrire : %s', (_nom, agir, message) => {
+    accepter(panne);
+    expect(agir).toThrow(ErreurValidation);
+    expect(agir).toThrow(message);
+    expect(lireValidations(outputDir)).toEqual([]);
+    expect(fichesEcrites()).toEqual([]);
+  });
+
+  it('expose chaque motif de contrôle séparément', () => {
+    accepter(panne);
+    let erreur: unknown;
+    try {
+      approuverAvec({ type_action: 'REPONSE_INFORMATION', justification: 'Voir PR-999.' });
+    } catch (cause) {
+      erreur = cause;
+    }
+    expect(erreur).toBeInstanceOf(ErreurControle);
+    expect((erreur as ErreurControle).erreurs).toHaveLength(2);
+  });
+});
+
+describe('controlerModification', () => {
+  const tickets = chargerCas(path.join(RACINE_PROJET, 'cas'));
+  const controler = (casId: string, initiale: Decision, modifications: unknown) => {
+    const cas = tickets.find((t) => t.id === casId)!;
+    return controlerModification(initiale, modifications, cas, enrichir(cas, referentiel));
+  };
+  const sansLogistique = { ...panne, suggestion_logistique: false };
+  const doublon: Decision = { ...sansLogistique, type_action: 'INFORMATION_DOUBLON' };
+  const refus: Decision = { ...sansLogistique, type_action: 'REFUS_HORS_POLITIQUE' };
+  const refusRetour: Decision = { ...refus, categorie: 'RETRACTATION' };
+
+  it.each<[string, string, Decision, Modifications, string[]]>([
+    [
+      'doublon, logistique seule',
+      'cas-30',
+      doublon,
+      { suggestion_logistique: true },
+      ["interdite pour l'action INFORMATION_DOUBLON", 'remplacement déjà expédié (SAV-2026-131)'],
+    ],
+    [
+      'doublon, action changée aussi',
+      'cas-30',
+      doublon,
+      { suggestion_logistique: true, type_action: 'PRISE_EN_CHARGE_GARANTIE' },
+      ['remplacement déjà expédié (SAV-2026-131)'],
+    ],
+    [
+      'hors délai',
+      'cas-11',
+      refusRetour,
+      { suggestion_logistique: true },
+      ["interdite pour l'action REFUS_HORS_POLITIQUE", 'délai de rétractation dépassé'],
+    ],
+    [
+      'hors garantie',
+      'cas-13',
+      refus,
+      { suggestion_logistique: true },
+      ["interdite pour l'action REFUS_HORS_POLITIQUE", 'garantie expirée'],
+    ],
+  ])('remonte tous les motifs : %s', (_nom, casId, initiale, modifications, motifs) => {
+    const { erreurs } = controler(casId, initiale, modifications);
+    expect(erreurs).toHaveLength(motifs.length);
+    motifs.forEach((motif, i) => expect(erreurs[i]).toContain(motif));
+  });
+
+  it.each<[string, unknown]>([
+    ['type invalide', { suggestion_logistique: 'true' }],
+    ['catégorie inconnue', { categorie: 'AUTRE' }],
+    ['justification nulle', { justification: null }],
+    ['champ non modifiable', { champs_manquants: [] }],
+    ['pas un objet', 'texte'],
+    ['valeur nulle', null],
+  ])('refuse une saisie mal formée sans lancer le contrôle métier : %s', (_nom, modifications) => {
+    const { decision, modifiee, erreurs } = controler('cas-30', doublon, modifications);
+    expect(decision).toBeNull();
+    expect(modifiee).toBe(false);
+    expect(erreurs).toHaveLength(1);
+    expect(erreurs[0]).not.toContain('déjà expédié');
+  });
+
+  it('signale une exception à la politique sans la bloquer', () => {
+    const exception = { type_action: 'PROCEDURE_RETRACTATION' };
+    expect(controler('cas-11', refusRetour, exception)).toMatchObject({
+      modifiee: true,
+      erreurs: [],
+      avertissements: [AVERTISSEMENT_EXCEPTION],
+    });
+    expect(controler('cas-11', refusRetour, { niveau_mecontentement: 'moyen' }).avertissements).toEqual([]);
   });
 });
 

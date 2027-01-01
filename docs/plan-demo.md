@@ -1,0 +1,83 @@
+# Plan d’implémentation — interface locale de validation (démo)
+
+> **Plan validé le 1er janvier 2027**, après la version `v2.1`.
+> **Objectif :** montrer en 2 minutes, sans réseau ni clé API, qu’un humain garde la décision finale sur chaque proposition de l’agent.
+
+---
+
+## 1. Principe directeur
+
+**L’interface affiche et transmet ; le code déjà testé contrôle et écrit.**
+
+- **Aucun appel au modèle :** la démo rejoue des décisions v2 enregistrées, figées dans le dépôt.
+- **Un seul point d’écriture :** toute approbation passe par `appliquerValidation()`, comme `npm run decider`.
+- **Mesures comparables :** `controlerDecision()`, les prompts et les rapports v1 et v2 ne changent pas.
+
+---
+
+## 2. Périmètre strict
+
+### Ce que l’interface fait
+
+- **Écran unique en trois colonnes**, avec le journal des décisions en pied d’écran :
+  1. la liste des demandes, filtrée sur « Démo guidée (6 cas) » par défaut (`cas-01`, `11`, `05`, `09`, `23`, `30`) ou « Tous les cas (30) » ;
+  2. « Ce que dit le client » (le ticket), puis « Ce que calcule le code » (les faits de `enrichir()`) ;
+  3. la proposition de l’agent, avec Approuver, Modifier et Rejeter.
+- **Lecture dans l’ordre :** la demande et les faits précèdent toujours la proposition, y compris sur petit écran.
+- **Motif obligatoire** pour rejeter depuis l’interface.
+- **Rejouable :** « Rejouer la démo » remet l’état à zéro.
+
+### Ce que l’interface ne fait pas
+
+- **Aucun envoi réel**, ni e-mail ni ordre logistique.
+- **Aucune nouvelle dépendance npm :** `node:http` et HTML/CSS/JS sans bibliothèque.
+- **Aucune modification** de `cas/`, `cas-hors-echantillon/`, `data/referentiel/`, `docs/grille-evaluation.md`, `prompts/`, `resultats/` ni `src/llm/mock.ts`.
+
+---
+
+## 3. Règles de validation
+
+| Situation | Comportement |
+| :--- | :--- |
+| Champs modifiables | Catégorie, mécontentement, action, suggestion logistique et justification |
+| Modification | Repasse par `DecisionSchema` et `controlerDecision()` ; tous les motifs de blocage sont affichés |
+| Saisie mal formée | Refusée avant tout contrôle métier |
+| Approbation d’une modification | Les fiches reflètent la décision finale ; `decisions.jsonl` garde la proposition initiale |
+| Trace de la modification | `decision_modifiee` dans `validations.jsonl`, seulement si un champ diffère réellement |
+| Rejet | `motif` tracé ; il reste optionnel dans le schéma pour `npm run decider` |
+
+**Exception à la politique SAV : avertir et tracer.** Remplacer un `REFUS_HORS_POLITIQUE` par une prise en charge affiche un avertissement, sans bloquer, car [`docs/mission.md`](mission.md) réserve ces exceptions à l’humain. Un mouvement logistique refusé par `controlerDecision()` reste bloqué dans tous les cas.
+
+**Limite assumée :** `controlerDecision()` vérifie les délais selon la catégorie et l’action choisies. Reclasser une rétractation hors délai en panne sous garantie lève donc le blocage logistique ; l’avertissement et la trace couvrent ce cas.
+
+---
+
+## 4. Données et isolation
+
+- **Source :** `data/demo/decisions-v2.jsonl`, copie sans retouche des 30 entrées du passage live v2 `421788a1-1db1-4b52-8367-8f52e88217e2`.
+- **État :** `output/demo/`, ignoré par Git. Ni `output/logs/`, ni `output/emails/`, ni `output/logistique/` ne sont touchés, donc `npm run evaluer` n’est pas affecté.
+- **Chemins fixes :** la démo ignore `CAS_DIR` et `OUTPUT_DIR`. La réinitialisation n’efface que les fichiers attendus de `output/demo/`.
+
+---
+
+## 5. Sécurité
+
+- Écoute sur `127.0.0.1` uniquement, avec contrôle des en-têtes `Host` et `Origin`.
+- `AGENT_ENABLED=false` interrompt la commande avant l’ouverture du port.
+- Textes insérés comme texte, jamais comme HTML ; politique CSP stricte ; aucune ressource externe.
+- Corps de requête limité à 16 Ko.
+
+---
+
+## 6. Découpage en 4 sous-étapes
+
+Chaque sous-étape s’arrête pour validation. `npm run typecheck` et `npm test` doivent réussir à chaque fois.
+
+| Étape | Contenu | Fait quand |
+| :---: | :--- | :--- |
+| **D1** | `CLAUDE.md`, ce plan, `src/schemas/journal.ts` et `src/validation/dispatchSimule.ts` | Motif et modification sont tracés, et les tests existants de `decider` passent sans changement |
+| **D2** | `data/demo/`, `src/demo/etat.ts`, `src/demo/presenter.ts` et `.gitignore` | Les 30 entrées sont conformes et la réinitialisation ne touche que `output/demo/` |
+| **D3** | `src/demo/serveur.ts`, `src/cli/demo.ts` et le script `demo` | Chaque route est testée en succès et en erreur, et une approbation hors règle est refusée |
+| **D4** | `src/demo/public/`, `README.md` et `docs/captures/` | La démo se rejoue en suivant le README et les captures sont prêtes |
+
+**Limite des tests :** sans nouvelle dépendance, les clics dans le navigateur ne sont pas testés automatiquement. La logique reste donc côté serveur, et le README contient une courte vérification manuelle.

@@ -1,11 +1,14 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { z } from 'zod';
 import { controlerDecision, lignesConcernees } from '../agent/controler.ts';
 import { journaliserValidation, lireDecisions, lireValidations } from '../agent/journal.ts';
 import type { Referentiel, Ticket } from '../data/loader.ts';
 import { enrichir } from '../enrichissement/enrichir.ts';
 import type { FaitsEnrichis } from '../enrichissement/enrichir.ts';
+import { DecisionSchema } from '../schemas/decision.ts';
 import type { Decision } from '../schemas/decision.ts';
+import { MotifRefusSchema } from '../schemas/journal.ts';
 import type { EntreeAcceptee, Validation } from '../schemas/journal.ts';
 
 export const CONSIGNE_RENFORCE = 'Emballage renforcé obligatoire';
@@ -14,6 +17,99 @@ export const CONSIGNE_LITHIUM = 'Étiquetage transport lithium-ion requis';
 /** Validation humaine impossible en l'état : rien n'est écrit. */
 export class ErreurValidation extends Error {
   override name = 'ErreurValidation';
+}
+
+/** Décision finale refusée par les contrôles ; `erreurs` liste chaque motif séparément. */
+export class ErreurControle extends ErreurValidation {
+  override name = 'ErreurControle';
+  readonly erreurs: readonly string[];
+  constructor(casId: string, erreurs: readonly string[]) {
+    super(`${casId} : ${erreurs.join(' ; ')}`);
+    this.erreurs = erreurs;
+  }
+}
+
+/** Contrat de la décision sans ses invariants croisés : vérifie seulement la forme des champs. */
+const FormeDecisionSchema = z.strictObject(DecisionSchema.shape);
+
+const forme = DecisionSchema.shape;
+/** Les 5 champs qu'un humain peut changer avant d'approuver. */
+export const ModificationsSchema = z.strictObject({
+  categorie: forme.categorie.optional(),
+  niveau_mecontentement: forme.niveau_mecontentement.optional(),
+  type_action: forme.type_action.optional(),
+  suggestion_logistique: forme.suggestion_logistique.optional(),
+  justification: forme.justification.optional(),
+});
+export type Modifications = z.infer<typeof ModificationsSchema>;
+
+const PRISES_EN_CHARGE: readonly Decision['type_action'][] = [
+  'PRISE_EN_CHARGE_GARANTIE',
+  'PROCEDURE_RETRACTATION',
+  'PRISE_EN_CHARGE_LIVRAISON',
+];
+export const AVERTISSEMENT_EXCEPTION =
+  'Exception à la politique SAV : le refus proposé devient une prise en charge, sous la responsabilité du validateur.';
+
+export interface ControleModification {
+  /** Décision finale ; `null` si les modifications sont mal formées. */
+  readonly decision: Decision | null;
+  /** Vrai si au moins un champ diffère réellement de la proposition initiale. */
+  readonly modifiee: boolean;
+  /** Motifs bloquants ; vide si la décision peut être approuvée. */
+  readonly erreurs: readonly string[];
+  /** Exceptions permises à l'humain (docs/mission.md § 4), à signaler sans bloquer. */
+  readonly avertissements: readonly string[];
+}
+
+const decrireErreurs = ({ issues }: z.ZodError): string[] =>
+  issues.map((issue) => (issue.path.length > 0 ? `${issue.path.join('.')} : ${issue.message}` : issue.message));
+
+/** Contrôle une décision, modifiée ou non, sans rien écrire. */
+export function controlerModification(
+  initiale: Decision,
+  modifications: unknown,
+  ticket: Ticket,
+  faits: FaitsEnrichis,
+): ControleModification {
+  const malFormee = (erreur: z.ZodError): ControleModification => ({
+    decision: null,
+    modifiee: false,
+    erreurs: decrireErreurs(erreur),
+    avertissements: [],
+  });
+  const saisie = ModificationsSchema.safeParse(modifications);
+  if (!saisie.success) return malFormee(saisie.error);
+
+  // Un champ explicitement `undefined` ne doit pas effacer la valeur initiale.
+  const fournies = Object.fromEntries(Object.entries(saisie.data).filter(([, valeur]) => valeur !== undefined));
+  const candidate = { ...initiale, ...fournies };
+  const base = FormeDecisionSchema.safeParse(candidate);
+  if (!base.success) return malFormee(base.error);
+
+  // La forme est sûre : les motifs métier s'ajoutent aux invariants du schéma au lieu d'être masqués par eux.
+  const decision = base.data;
+  const invariants = DecisionSchema.safeParse(candidate);
+  const champs = Object.keys(ModificationsSchema.shape) as (keyof Modifications)[];
+  return {
+    decision,
+    modifiee: champs.some((champ) => decision[champ] !== initiale[champ]),
+    erreurs: [
+      ...(invariants.success ? [] : decrireErreurs(invariants.error)),
+      ...controlerDecision(decision, ticket, faits),
+    ],
+    avertissements:
+      initiale.type_action === 'REFUS_HORS_POLITIQUE' && PRISES_EN_CHARGE.includes(decision.type_action)
+        ? [AVERTISSEMENT_EXCEPTION]
+        : [],
+  };
+}
+
+export interface OptionsValidation {
+  /** Réservé à un refus. */
+  readonly motif?: string | undefined;
+  /** Réservé à une approbation. */
+  readonly modifications?: Modifications | undefined;
 }
 
 export interface Resultat {
@@ -81,21 +177,34 @@ export function appliquerValidation(
   ticket: Ticket,
   referentiel: Referentiel,
   outputDir: string,
+  { motif, modifications }: OptionsValidation = {},
 ): Resultat {
-  const { execution_id, decision, mode } = trouverEntreeEnAttente(outputDir, ticket.id);
+  if (choix === 'APPROVED' && motif !== undefined) {
+    throw new ErreurValidation(`${ticket.id} : motif réservé à un refus`);
+  }
+  if (choix === 'REJECTED' && modifications !== undefined) {
+    throw new ErreurValidation(`${ticket.id} : modifications réservées à une approbation`);
+  }
+  const { execution_id, decision: initiale, mode } = trouverEntreeEnAttente(outputDir, ticket.id);
   // Heure réelle de l'événement : n'intervient dans aucun calcul de délai.
   const commun = { horodatage: new Date().toISOString(), cas_id: ticket.id, execution_id };
 
   if (choix === 'REJECTED') {
-    const validation: Validation = { statut: choix, ...commun };
+    const motifLu = MotifRefusSchema.optional().safeParse(motif);
+    if (!motifLu.success) throw new ErreurControle(ticket.id, decrireErreurs(motifLu.error));
+    const validation: Validation = {
+      statut: choix,
+      ...commun,
+      ...(motifLu.data === undefined ? {} : { motif: motifLu.data }),
+    };
     journaliserValidation(outputDir, validation);
     return { validation, fichiers: [] };
   }
 
   // Le journal est un fichier modifiable : la décision est de nouveau confrontée aux faits.
   const faits = enrichir(ticket, referentiel);
-  const erreurs = controlerDecision(decision, ticket, faits);
-  if (erreurs.length > 0) throw new ErreurValidation(`${ticket.id} : ${erreurs.join(' ; ')}`);
+  const { decision, modifiee, erreurs } = controlerModification(initiale, modifications ?? {}, ticket, faits);
+  if (decision === null || erreurs.length > 0) throw new ErreurControle(ticket.id, erreurs);
 
   const entete = { statut: choix, ...commun, mode };
   const nom = `${ticket.id}.json`;
@@ -125,7 +234,12 @@ export function appliquerValidation(
   }
 
   // L'approbation est tracée avant toute écriture : aucun fichier ne peut exister sans elle.
-  const validation: Validation = { statut: choix, ...commun, fichiers: sorties.map((s) => s.relatif) };
+  const validation: Validation = {
+    statut: choix,
+    ...commun,
+    fichiers: sorties.map((s) => s.relatif),
+    ...(modifiee ? { decision_modifiee: decision } : {}),
+  };
   journaliserValidation(outputDir, validation);
   for (const { chemin, fiche } of cibles) {
     writeFileSync(chemin, `${JSON.stringify(fiche, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' });

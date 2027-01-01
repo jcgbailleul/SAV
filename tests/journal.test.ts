@@ -110,12 +110,25 @@ describe('ValidationSchema', () => {
     expect(ValidationSchema.safeParse(refus).success).toBe(true);
   });
 
+  const { decision } = accepte;
+  it('accepte un refus motivé et une approbation modifiée', () => {
+    expect(ValidationSchema.parse({ ...refus, motif: ' Action inadaptée ' })).toMatchObject({ motif: 'Action inadaptée' });
+    expect(ValidationSchema.parse({ ...accord, decision_modifiee: decision })).toMatchObject({
+      decision_modifiee: decision,
+    });
+  });
+
   it.each([
     ['refus avec fichiers', { ...refus, fichiers: ['emails/cas-01.json'] }],
     ['approbation sans fichier', { ...accord, fichiers: [] }],
     ['fichier hors des dossiers prévus', { ...accord, fichiers: ['../cas/cas-01.json'] }],
     ['champ en trop', { ...accord, note: 'x' }],
     ['statut inconnu', { ...refus, statut: 'PENDING' }],
+    ['motif vide', { ...refus, motif: '  ' }],
+    ['motif trop long', { ...refus, motif: 'x'.repeat(501) }],
+    ['motif sur une approbation', { ...accord, motif: 'x' }],
+    ['décision modifiée sur un refus', { ...refus, decision_modifiee: decision }],
+    ['décision modifiée incohérente', { ...accord, decision_modifiee: { ...decision, suggestion_logistique: true } }],
   ])('refuse : %s', (_nom, validation) => {
     expect(ValidationSchema.safeParse(validation).success).toBe(false);
   });

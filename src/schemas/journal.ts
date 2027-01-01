@@ -80,6 +80,9 @@ const communValidation = {
   execution_id: z.uuid(),
 };
 
+/** Motif d'un refus humain ; optionnel au journal, car `npm run decider` n'en demande pas. */
+export const MotifRefusSchema = z.string().trim().min(1, 'motif vide').max(500);
+
 /** Une ligne de validations.jsonl : la décision humaine (simulée) sur une entrée acceptée. */
 export const ValidationSchema = z.discriminatedUnion('statut', [
   z.strictObject({
@@ -87,7 +90,9 @@ export const ValidationSchema = z.discriminatedUnion('statut', [
     ...communValidation,
     /** Fichiers autorisés par cette approbation, relatifs au dossier de sortie. */
     fichiers: z.array(z.string().regex(/^(emails|logistique)\/cas-\d{2}\.json$/)).min(1),
+    /** Décision finale, présente seulement si l'humain a changé celle de decisions.jsonl. */
+    decision_modifiee: DecisionSchema.optional(),
   }),
-  z.strictObject({ statut: z.literal('REJECTED'), ...communValidation }),
+  z.strictObject({ statut: z.literal('REJECTED'), ...communValidation, motif: MotifRefusSchema.optional() }),
 ]);
 export type Validation = z.infer<typeof ValidationSchema>;
