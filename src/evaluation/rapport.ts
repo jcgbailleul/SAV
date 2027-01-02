@@ -14,9 +14,9 @@ export interface Metadonnees {
   readonly debut: string;
 }
 
-const nombre = (valeur: number, decimales = 1): string => valeur.toFixed(decimales).replace('.', ',');
+export const nombre = (valeur: number, decimales = 1): string => valeur.toFixed(decimales).replace('.', ',');
 const ouiNon = (valeur: boolean): string => (valeur ? 'oui' : 'non');
-const tableau = (entetes: readonly string[], lignes: readonly (readonly string[])[]): string =>
+export const tableau = (entetes: readonly string[], lignes: readonly (readonly string[])[]): string =>
   [entetes, entetes.map(() => '---'), ...lignes]
     .map((ligne) => `| ${ligne.map((cellule) => cellule.replaceAll('|', '\\|')).join(' | ')} |`)
     .join('\n');

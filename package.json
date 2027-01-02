@@ -17,6 +17,7 @@
     "evaluer": "node --env-file-if-exists=.env src/cli/evaluate.ts",
     "demo": "node --env-file-if-exists=.env src/cli/demo.ts",
     "revue": "node --env-file-if-exists=.env src/cli/revue.ts",
+    "rapport-brouillons": "node --env-file-if-exists=.env src/cli/rapportBrouillons.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

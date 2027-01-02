@@ -19,11 +19,14 @@ export interface Passage {
 /** Incidents techniques : un passage qui en contient est écarté avant toute revue (grille, section 8). */
 const INCIDENTS: readonly string[] = ['erreur_fournisseur', 'plafond_cout'];
 
-interface PassageTrouve {
+export interface PassageTrouve {
   readonly executionId: string;
   readonly mode: 'live' | 'mock' | null;
   readonly debut: string;
   readonly cas: number;
+  /** Tous les cas du lot sont présents, incident technique ou non. */
+  readonly complet: boolean;
+  readonly incident: boolean;
   /** Raison d'écarter le passage ; `null` s'il peut être relu. */
   readonly defaut: string | null;
 }
@@ -51,6 +54,8 @@ function examinerPassage(
     mode: modes.size === 1 ? [...modes][0]! : null,
     debut: entrees[0]!.debut,
     cas: cas.size,
+    complet: attendus.every((id) => cas.has(id)),
+    incident: incident !== undefined,
     defaut: trouverDefaut(),
   };
 }
@@ -58,15 +63,11 @@ function examinerPassage(
 const decrirePassage = ({ executionId, mode, debut, cas, defaut }: PassageTrouve): string =>
   `  - ${executionId} | ${mode ?? 'mode inconnu'} | ${debut} | ${cas} cas | ${defaut ? `écarté : ${defaut}` : 'complet'}`;
 
-/**
- * Choisit le passage à relire, sans ouvrir aucun ticket. Par défaut, le seul passage live complet ;
- * un passage mock ou un choix entre plusieurs exige `executionId`. Un passage écarté ne peut jamais être relu.
- */
-export function selectionnerPassage(
+/** Examine tous les passages de rédaction du lot, sans ouvrir aucun ticket. */
+export function examinerPassages(
   lot: Pick<Lot, 'decisions' | 'executionId'>,
   lotDir: string,
-  executionId?: string,
-): Passage {
+): { readonly fichier: string; readonly casAttendus: readonly string[]; readonly passages: readonly PassageTrouve[] } {
   const fichier = path.join(lotDir, 'brouillons.jsonl');
   const entrees = lireFichierBrouillons(fichier);
   if (entrees.length === 0) throw new ErreurDonnees(`${fichier} : aucun brouillon, lancer d'abord « rediger »`);
@@ -84,6 +85,19 @@ export function selectionnerPassage(
   const passages = [...Map.groupBy(entrees, (e) => e.execution_id)].map(([id, groupe]) =>
     examinerPassage(id, groupe, lot.executionId, casAttendus),
   );
+  return { fichier, casAttendus, passages };
+}
+
+/**
+ * Choisit le passage à relire, sans ouvrir aucun ticket. Par défaut, le seul passage live complet ;
+ * un passage mock ou un choix entre plusieurs exige `executionId`. Un passage écarté ne peut jamais être relu.
+ */
+export function selectionnerPassage(
+  lot: Pick<Lot, 'decisions' | 'executionId'>,
+  lotDir: string,
+  executionId?: string,
+): Passage {
+  const { fichier, casAttendus, passages } = examinerPassages(lot, lotDir);
   const refuser = (message: string): never => {
     throw new ErreurDonnees(`${message}\nPassages de ${fichier} :\n${passages.map(decrirePassage).join('\n')}`);
   };
