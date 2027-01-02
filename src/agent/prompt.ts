@@ -22,7 +22,7 @@ export function chargerPrompt(version: string = PROMPT_VERSION): string {
 }
 
 /** `<` est échappé pour qu'un ticket ne puisse pas fermer sa balise et imiter des faits. */
-const baliser = (nom: string, donnees: unknown): string =>
+export const baliser = (nom: string, donnees: unknown): string =>
   `<${nom}>\n${JSON.stringify(donnees, null, 2).replaceAll('<', '\\u003c')}\n</${nom}>`;
 
 export function construireRequete(systeme: string, ticket: Ticket, faits: FaitsEnrichis): RequeteLlm {

@@ -1,7 +1,7 @@
 # Plan d’implémentation — brouillons d’e-mails encadrés
 
 > **Plan validé le 1er janvier 2027**, après l’interface locale de validation (D1 à D5).
-> **Statut :** B1 livrée le 1er janvier 2027, B2 implémentée le 2 janvier 2027, B3 à B5 à faire.
+> **Statut :** B1 livrée le 1er janvier 2027, B2 et B3a implémentées le 2 janvier 2027, B3b à B5 à faire.
 > **Objectif :** faire rédiger une réponse client à partir des faits vérifiés et de la décision déjà contrôlée, toujours bloquée derrière l’approbation humaine, puis mesurer le **taux validé sans correction** selon [`grille-brouillons.md`](grille-brouillons.md).
 
 ---
@@ -34,6 +34,7 @@ ticket (non fiable, balisé) ┘                                                
 | `trame.ts` | Réponse type par action, écrite par le code | Oui |
 | `prompt.ts` | Chargement du prompt et construction de la requête | Non |
 | `mock.ts` | Mode mock de la rédaction, appuyé sur `trame.ts` | Non |
+| `lots.ts` | Cas guidés, sources figées des décisions et verrou `--live` | Non |
 | `rediger.ts` | Appels, budget et journalisation | Non |
 
 ### Entrées du modèle
@@ -169,7 +170,7 @@ Un second et dernier appel reçoit la liste des erreurs. S’il échoue aussi, l
 
 | Commande | Effet |
 | :--- | :--- |
-| `npm run rediger -- cas-NN\|tous [--mock\|--live] [--lot initial\|hors-echantillon]` | Rédige et journalise dans `output/revue/<lot>/` |
+| `npm run rediger -- cas-NN\|tous\|guides [--mock\|--live] [--lot initial\|hors-echantillon]` | Rédige et journalise dans `output/revue/<lot>/` |
 | `npm run revue -- --lot <lot>` | Ouvre l’interface sur ce lot, sans bouton de réinitialisation |
 | `npm run rapport-brouillons -- --lot <lot>` | Écrit le rapport dans `resultats/` ; refuse une revue incomplète ou un écrasement |
 | `npm run decider -- cas-NN --approuver --avec-brouillon` | Affiche puis approuve le brouillon ; sans l’option, comportement actuel |
@@ -195,12 +196,13 @@ Chaque sous-étape s’arrête pour validation, avec un seul commit. `npm run ty
 | :---: | :--- | :--- | :---: |
 | **B1** | Ce plan, la grille, `CLAUDE.md`, `.gitignore`, protections de `.claude/` et `tests/guard.test.ts` | La grille est protégée en écriture et le test le prouve | Livré |
 | **B2** | `src/redaction/{dossier,trame,controler}.ts`, `src/schemas/brouillon.ts` et tests | Les réponses types des 29 cas passent les contrôles ; chaque contrôle a un exemple bloqué et un exemple légitime accepté | Livré |
-| **B3** | `src/redaction/{prompt,mock,rediger}.ts`, `prompts/brouillon-v1.md`, `src/agent/journal.ts`, `src/cli/rediger.ts`, `package.json` et tests | Le lot mock complet coûte 0 € ; le prompt est réglé en live sur les 6 cas guidés, puis protégé en écriture | À faire |
+| **B3a** | `src/redaction/{prompt,mock,lots,rediger}.ts`, `prompts/brouillon-v1.md`, `src/agent/{journal,prompt}.ts`, `src/cli/rediger.ts`, `package.json` et tests | Le lot mock complet coûte 0 € ; `--live` est refusé hors des 6 cas guidés | Livré |
+| **B3b** | `prompts/brouillon-v1.md`, protections de `.claude/`, `src/redaction/lots.ts` et tests | Le prompt est réglé en live sur les 6 cas guidés, puis protégé en écriture ; le verrou `--live` est levé pour le lot initial | À faire |
 | **B4a** | `src/schemas/journal.ts`, `src/validation/dispatchSimule.ts`, `src/cli/decider.ts` et tests | Les tests existants passent sans changement ; un brouillon périmé est refusé | À faire |
 | **B4b** | `src/demo/{etat,serveur}.ts`, `src/demo/public/`, `src/cli/revue.ts`, `package.json` et tests | `cas-11` reclassé est vérifié dans le navigateur ; l’interface n’atteint toujours pas `src/llm/` | À faire |
 | **B5a** | `src/evaluation/rapportBrouillons.ts`, `src/cli/rapportBrouillons.ts`, `package.json` et tests | Taux, intervalles et verdicts sont testés sur des journaux fictifs, décision amont modifiée comprise | À faire |
 | **B5b** | `resultats/`, `data/demo/brouillons-v1.jsonl`, `README.md` et `docs/methode.md` | Les deux revues sont terminées et le verdict est publié | À faire |
 
-**Protection du prompt :** `prompts/brouillon-v1.md` reste modifiable pendant le réglage. Il est ajouté à `guard.mjs` et `settings.json` à la fin de B3.
+**Protection du prompt :** `prompts/brouillon-v1.md` reste modifiable pendant le réglage. Il est ajouté à `guard.mjs` et `settings.json` à la fin de B3b.
 
 **Coût live estimé :** environ 0,04 € par passage de 30 cas, le double si chaque cas demande deux appels.

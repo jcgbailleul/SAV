@@ -2,6 +2,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { z } from 'zod';
 import { ErreurDonnees } from '../data/loader.ts';
+import { EntreeBrouillonSchema } from '../schemas/brouillon.ts';
+import type { EntreeBrouillon } from '../schemas/brouillon.ts';
 import {
   EntreeJournalSchema,
   LONGUEUR_MAX_SORTIE_BRUTE,
@@ -22,14 +24,16 @@ const cheminJournal = (outputDir: string, nom: NomJournal): string =>
 
 export const tronquerSortie = (sortie: string): string => sortie.slice(0, LONGUEUR_MAX_SORTIE_BRUTE);
 
-/** Valide l'entrée puis l'ajoute au journal ; n'écrit rien si elle est non conforme. */
-function ajouter<N extends NomJournal>(outputDir: string, nom: N, entree: z.input<(typeof JOURNAUX)[N]>): string {
-  const ligne = JSON.stringify(JOURNAUX[nom].parse(entree));
-  const fichier = cheminJournal(outputDir, nom);
+/** Valide l'entrée puis l'ajoute au fichier ; n'écrit rien si elle est non conforme. */
+function ajouterLigne<S extends z.ZodType>(fichier: string, schema: S, entree: z.input<S>): string {
+  const ligne = JSON.stringify(schema.parse(entree));
   mkdirSync(path.dirname(fichier), { recursive: true });
   appendFileSync(fichier, `${ligne}\n`, 'utf8');
   return fichier;
 }
+
+const ajouter = <N extends NomJournal>(outputDir: string, nom: N, entree: z.input<(typeof JOURNAUX)[N]>): string =>
+  ajouterLigne(cheminJournal(outputDir, nom), JOURNAUX[nom], entree);
 
 /** Relit un journal, vide s'il n'existe pas. Une seule ligne non conforme interrompt la lecture. */
 function lire<S extends z.ZodType>(fichier: string, schema: S): z.output<S>[] {
@@ -68,11 +72,22 @@ export const journaliserDecision = (outputDir: string, entree: EntreeJournal): s
 export const journaliserValidation = (outputDir: string, validation: Validation): string =>
   ajouter(outputDir, 'validations', validation);
 
+export const lireFichierDecisions = (fichier: string): EntreeJournal[] => lire(fichier, EntreeJournalSchema);
+
 export const lireDecisions = (outputDir: string): EntreeJournal[] =>
-  lire(cheminJournal(outputDir, 'decisions'), EntreeJournalSchema);
+  lireFichierDecisions(cheminJournal(outputDir, 'decisions'));
 
 export const lireValidations = (outputDir: string): Validation[] =>
   lire(cheminJournal(outputDir, 'validations'), ValidationSchema);
+
+const cheminBrouillons = (revueDir: string): string => path.join(revueDir, 'brouillons.jsonl');
+
+/** Ajoute à `<revueDir>/brouillons.jsonl`, hors de `logs/` ; les passages s'y distinguent par `execution_id`. */
+export const journaliserBrouillon = (revueDir: string, entree: EntreeBrouillon): string =>
+  ajouterLigne(cheminBrouillons(revueDir), EntreeBrouillonSchema, entree);
+
+export const lireBrouillons = (revueDir: string): EntreeBrouillon[] =>
+  lire(cheminBrouillons(revueDir), EntreeBrouillonSchema);
 
 export interface LigneNonConforme {
   /** Numéro de ligne dans decisions.jsonl. */
