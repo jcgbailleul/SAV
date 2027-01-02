@@ -16,7 +16,7 @@ export const POLITIQUE = {
 } as const;
 
 export interface Consigne {
-  /** `retour` : utile seulement si le client renvoie l'article. */
+  /** `information` : transmise pour une `REPONSE_INFORMATION` seulement ; `retour` : utile si le client renvoie l'article. */
   readonly usage: 'information' | 'retour';
   readonly texte: string;
 }
@@ -204,6 +204,8 @@ export function filtrer(faits: FaitsEnrichis, decision: Decision, ticket: Ticket
   const { statut } = commande;
   // Une référence voisine ne doit pas être suggérée à la place de celle à préciser.
   const avecCompatibilites = decision.type_action !== 'DEMANDE_PRECISIONS';
+  // Hors demande d'information, le modèle recopierait une caractéristique sans rapport avec le ticket.
+  const avecInformations = decision.type_action === 'REPONSE_INFORMATION';
 
   return {
     date_ticket: faits.date_ticket,
@@ -226,7 +228,9 @@ export function filtrer(faits: FaitsEnrichis, decision: Decision, ticket: Ticket
       garantie_mois: produit.garantie_mois,
       compatible_avec: avecCompatibilites ? [...produit.compatible_avec] : [],
       cite_dans_ticket: produit.cite_dans_ticket,
-      consignes: consignesPubliables(produit.reference, produit.notes_sav),
+      consignes: consignesPubliables(produit.reference, produit.notes_sav).filter(
+        ({ usage }) => usage !== 'information' || avecInformations,
+      ),
     })),
     references_inconnues: [...faits.references_inconnues],
     references_hors_commande: [...faits.references_hors_commande],

@@ -11,7 +11,7 @@ Effectue un **audit complet en lecture seule** du dépôt avant commit.
 
 1. **État Git et fichiers figés**
    - Exécute `git status --short`, `git diff --name-only` et `git diff --cached --name-only`.
-   - **ÉCHEC** si un fichier modifié ou supprimé se trouve dans `cas/`, `cas-hors-echantillon/`, `data/referentiel/`, `docs/grille-evaluation.md` ou `docs/grille-brouillons.md`. Seule la création de `docs/grille-brouillons.md`, absent du dernier commit, est admise.
+   - **ÉCHEC** si un fichier modifié ou supprimé se trouve dans `cas/`, `cas-hors-echantillon/`, `data/referentiel/`, `docs/grille-evaluation.md`, `docs/grille-brouillons.md` ou `prompts/brouillon-v1.md`. Deux exceptions : la création de `docs/grille-brouillons.md`, absent du dernier commit, et le commit de gel de `prompts/brouillon-v1.md`, admis seulement si `git show HEAD:.claude/settings.json` ne protège pas encore ce fichier.
 
 2. **Secrets et hygiène dépôt public**
    - Vérifie qu’aucun fichier `.env` (hors `.env.example`) ni `.claude/settings.local.json` n’est suivi ou stagé.
@@ -35,7 +35,7 @@ Affiche un tableau récapitulatif :
 
 | Contrôle | Statut | Détail |
 | :--- | :---: | :--- |
-| Fichiers figés (`cas/`, `cas-hors-echantillon/`, `data/referentiel/`, grilles) | PASS / FAIL | ... |
+| Fichiers figés (`cas/`, `cas-hors-echantillon/`, `data/referentiel/`, grilles, `prompts/brouillon-v1.md`) | PASS / FAIL | ... |
 | Secrets & hygiène dépôt public | PASS / FAIL | ... |
 | Isolation des `attendus.json` | PASS / FAIL | ... |
 | Déterminisme des dates | PASS / FAIL | ... |

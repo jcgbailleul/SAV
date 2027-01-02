@@ -33,12 +33,11 @@ export const estNomLot = (nom: string): nom is NomLot => Object.hasOwn(LOTS, nom
 /** Seuls cas admis pour régler le prompt (grille, section 8). */
 export const CAS_GUIDES: readonly string[] = ['cas-01', 'cas-05', 'cas-09', 'cas-11', 'cas-23', 'cas-30'];
 
-/** Verrou provisoire : avant le gel du prompt, un passage live hors réglage entamerait la mesure. */
-export function verifierLive(nomLot: NomLot, cible: string): void {
-  if (nomLot === 'initial' && (cible === 'guides' || CAS_GUIDES.includes(cible))) return;
+/** Verrou provisoire : le lot hors échantillon n'est mesuré qu'une fois, après le verdict initial (étape B5b). */
+export function verifierLive(nomLot: NomLot): void {
+  if (nomLot === 'initial') return;
   throw new ErreurConfig(
-    `--live refusé pour « ${cible} » (lot ${nomLot}) : avant le gel du prompt, seuls les cas guidés du lot initial sont admis ` +
-      `(guides, ${CAS_GUIDES.join(', ')}).`,
+    `--live refusé pour le lot ${nomLot} : sa mesure unique a lieu à l'étape B5b, après publication du verdict initial.`,
   );
 }
 

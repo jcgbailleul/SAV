@@ -19,8 +19,9 @@ describe('hook guard.mjs', { timeout: 30_000 }, () => {
     ['docs/grille-evaluation.md', 2],
     ['docs/grille-brouillons.md', 2],
     ['docs/plan-brouillons.md', 0],
-    // Modifiable jusqu'à la fin du réglage (docs/plan-brouillons.md, étape B3).
-    ['prompts/brouillon-v1.md', 0],
+    // Gelé à la fin du réglage (docs/plan-brouillons.md, étape B3b).
+    ['prompts/brouillon-v1.md', 2],
+    ['src/redaction/prompt.ts', 0],
     ['resultats/hors-echantillon-v2.md', 0],
     ['src/cli/evaluate.ts', 0],
   ])('Edit et Write sur %s : code %d', (fichier, attendu) => {
@@ -39,6 +40,10 @@ describe('hook guard.mjs', { timeout: 30_000 }, () => {
     ['rm docs/grille-brouillons.md', 2],
     ['echo x >> docs/grille-brouillons.md', 2],
     ['sed -i s/70/50/ docs/grille-brouillons.md', 2],
+    ['rm prompts/brouillon-v1.md', 2],
+    ['echo x >> prompts/brouillon-v1.md', 2],
+    ['sed -i s/a/b/ prompts/brouillon-v1.md', 2],
+    ['cat prompts/brouillon-v1.md', 0],
     ['cat docs/grille-brouillons.md', 0],
     ['git status --short cas-hors-echantillon/', 0],
     ['CAS_DIR=./cas-hors-echantillon npm run evaluer -- --mock --prompt v2 --passages 3 --lot hors-echantillon', 0],
@@ -52,7 +57,7 @@ describe('permissions de settings.json', () => {
     permissions: { deny: string[] };
   };
 
-  it.each(['docs/grille-evaluation.md', 'docs/grille-brouillons.md'])('refusent Edit et Write sur %s', (fichier) => {
+  it.each(['docs/grille-evaluation.md', 'docs/grille-brouillons.md', 'prompts/brouillon-v1.md'])('refusent Edit et Write sur %s', (fichier) => {
     expect(permissions.deny).toEqual(expect.arrayContaining([`Edit(./${fichier})`, `Write(./${fichier})`]));
   });
 });

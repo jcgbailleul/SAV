@@ -1,7 +1,7 @@
 # Plan d’implémentation — brouillons d’e-mails encadrés
 
 > **Plan validé le 1er janvier 2027**, après l’interface locale de validation (D1 à D5).
-> **Statut :** B1 livrée le 1er janvier 2027, B2 et B3a implémentées le 2 janvier 2027, B3b à B5 à faire.
+> **Statut :** B1 livrée le 1er janvier 2027, B2, B3a et B3b implémentées le 2 janvier 2027, B4 et B5 à faire.
 > **Objectif :** faire rédiger une réponse client à partir des faits vérifiés et de la décision déjà contrôlée, toujours bloquée derrière l’approbation humaine, puis mesurer le **taux validé sans correction** selon [`grille-brouillons.md`](grille-brouillons.md).
 
 ---
@@ -42,6 +42,7 @@ ticket (non fiable, balisé) ┘                                                
 - **Transmis :** commande, dates, facture, délais, prix, garantie, compatibilités, statut SAV reformulé, numéro de suivi, constantes de politique (14 jours, 24 mois, 5 jours ouvrés), action, catégorie, mécontentement, suggestion logistique et champs manquants.
 - **Transmis comme donnée non fiable :** objet et corps du ticket, indispensables pour répondre aux questions posées.
 - **Exclus :** stock, taux de SAV, `notes_sav` brut, `resolution`, adresse postale, `client_id`, commandes candidates et `justification`, rédigée pour l’interne.
+- **Consignes produit d'usage `information` :** transmises seulement pour une `REPONSE_INFORMATION` (arbitrage de B3b, section 9). Celles d'usage `retour` le sont toujours.
 - **Numéro de suivi :** extrait de `resolution` par le code, car il ne figure nulle part ailleurs.
 - **`introuvable` et `autre_client` :** fusionnés en `non_retrouvee`. Les distinguer révélerait qu’une commande existe chez un autre client.
 
@@ -197,12 +198,35 @@ Chaque sous-étape s’arrête pour validation, avec un seul commit. `npm run ty
 | **B1** | Ce plan, la grille, `CLAUDE.md`, `.gitignore`, protections de `.claude/` et `tests/guard.test.ts` | La grille est protégée en écriture et le test le prouve | Livré |
 | **B2** | `src/redaction/{dossier,trame,controler}.ts`, `src/schemas/brouillon.ts` et tests | Les réponses types des 29 cas passent les contrôles ; chaque contrôle a un exemple bloqué et un exemple légitime accepté | Livré |
 | **B3a** | `src/redaction/{prompt,mock,lots,rediger}.ts`, `prompts/brouillon-v1.md`, `src/agent/{journal,prompt}.ts`, `src/cli/rediger.ts`, `package.json` et tests | Le lot mock complet coûte 0 € ; `--live` est refusé hors des 6 cas guidés | Livré |
-| **B3b** | `prompts/brouillon-v1.md`, protections de `.claude/`, `src/redaction/lots.ts` et tests | Le prompt est réglé en live sur les 6 cas guidés, puis protégé en écriture ; le verrou `--live` est levé pour le lot initial | À faire |
+| **B3b** | `prompts/brouillon-v1.md`, protections de `.claude/`, `CLAUDE.md`, `src/redaction/{dossier,lots}.ts`, `src/cli/rediger.ts` et tests | Le prompt est réglé en live sur les 6 cas guidés, puis protégé en écriture ; le verrou `--live` est levé pour le lot initial | Livré |
 | **B4a** | `src/schemas/journal.ts`, `src/validation/dispatchSimule.ts`, `src/cli/decider.ts` et tests | Les tests existants passent sans changement ; un brouillon périmé est refusé | À faire |
 | **B4b** | `src/demo/{etat,serveur}.ts`, `src/demo/public/`, `src/cli/revue.ts`, `package.json` et tests | `cas-11` reclassé est vérifié dans le navigateur ; l’interface n’atteint toujours pas `src/llm/` | À faire |
 | **B5a** | `src/evaluation/rapportBrouillons.ts`, `src/cli/rapportBrouillons.ts`, `package.json` et tests | Taux, intervalles et verdicts sont testés sur des journaux fictifs, décision amont modifiée comprise | À faire |
 | **B5b** | `resultats/`, `data/demo/brouillons-v1.jsonl`, `README.md` et `docs/methode.md` | Les deux revues sont terminées et le verdict est publié | À faire |
 
-**Protection du prompt :** `prompts/brouillon-v1.md` reste modifiable pendant le réglage. Il est ajouté à `guard.mjs` et `settings.json` à la fin de B3b.
+**Protection du prompt :** `prompts/brouillon-v1.md` est gelé depuis la fin de B3b. `guard.mjs` et `settings.json` refusent toute écriture.
+
+**Verrou `--live` :** levé pour tout le lot initial. Il reste actif sur le lot hors échantillon jusqu'à B5b.
 
 **Coût live estimé :** environ 0,04 € par passage de 30 cas, le double si chaque cas demande deux appels.
+
+---
+
+## 9. Réglage du prompt (B3b)
+
+Quatre passages live, le 2 janvier 2027, sur les 6 cas guidés seulement. Chaque passage a donné 6 brouillons acceptés au premier appel, sans erreur ni avertissement.
+
+| Essai | Changement testé | Tokens (entrée + sortie) | Coût max | Approuvables sans correction |
+| :---: | :--- | :---: | :---: | :---: |
+| 1 | Prompt de B3a | 13 926 + 1 181 | 0,005595 € | 2/6 |
+| 2 | Six ajustements : suite inconnue, retard nommé, excuse unique, délai inconnu, style, points à vérifier | 15 252 + 1 060 | 0,005848 € | 5/6 |
+| 3 | Consignes `information` limitées par le prompt, plancher de 400 caractères supprimé | 15 450 + 836 | 0,005638 € | 4/6 |
+| 4 | Consignes `information` filtrées par le code, prompt inchangé | 15 419 + 906 | 0,005713 € | 5/6 |
+
+La dernière colonne est une lecture indicative faite par l'assistant pendant le réglage. Elle ne remplace pas la revue humaine prévue par la grille.
+
+- **Arbitrage du filtre :** aux essais 2 et 3, `cas-01` mentionnait le Wi-Fi sans rapport avec la panne, même avec une règle explicite dans le prompt. `filtrer()` ne transmet donc plus ces consignes hors `REPONSE_INFORMATION`, ce qui suit la politique SAV, section 2. Contrepartie : une question de paramétrage jointe à une panne recevra l'aveu que l'information n'est pas disponible.
+- **Transparence :** avant cet arbitrage, un script a compté les dossiers exposés parmi les 30 du lot initial, dont les 23 brouillons hors réglage. Il affichait l'action, les consignes reçues et la présence de quelques mots-clés, jamais le texte des tickets. Résultat : 6 brouillons sur 29 recevaient une consigne `information` sans réponse d'information à donner. Ce comptage a pesé dans le choix du filtre, mais pas dans le prompt, inchangé depuis.
+- **Réserve sur `cas-05` :** l'essai 4 annonce l'envoi de la batterie manquante, alors que le prompt demande de ne pas choisir la solution. Le prompt n'a pas été corrigé, pour éviter un surajustement.
+- **Variabilité :** entre les essais 3 et 4, `cas-05` a reçu les mêmes données et le même prompt, mais les deux textes diffèrent sur cet engagement.
+- **Second appel :** jamais déclenché en live. La correction après erreur n'est vérifiée que par les tests.

@@ -75,7 +75,7 @@ async function main(): Promise<void> {
   chargerConfig(process.env, ['--mock']);
   const { cible, lot: nomLot, mode } = lireOptions(process.argv.slice(2));
   const live = mode.includes('--live') || (mode.length === 0 && process.env['LLM_MODE'] === 'live');
-  if (live) verifierLive(nomLot, cible);
+  if (live) verifierLive(nomLot);
   const config = chargerConfig(process.env, mode);
 
   const lot = LOTS[nomLot];

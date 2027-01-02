@@ -20,6 +20,7 @@ if (tool === 'Edit' || tool === 'Write') {
     /(^|\/)cas(-hors-echantillon)?\//,
     /(^|\/)data\/referentiel\//,
     /(^|\/)docs\/grille-(evaluation|brouillons)\.md$/,
+    /(^|\/)prompts\/brouillon-v1\.md$/,
   ];
   if (protectedPatterns.some((re) => re.test(path))) {
     block(`Modification interdite sur le chemin protégé : ${path}`);
@@ -32,8 +33,8 @@ if (tool === 'Bash') {
   if (/(^|\s)\.env(\s|$|\.(?!example\b))/.test(cmd)) {
     block('Accès aux fichiers .env interdit via Bash.');
   }
-  if (/(>|>>|\brm\b|\bmv\b|\bcp\b|\bsed\s+-i\b).*(cas\/|cas-hors-echantillon\b|data\/referentiel\/|docs\/grille-(evaluation|brouillons)\.md)/.test(cmd)) {
-    block('Écriture/suppression interdite dans cas/, cas-hors-echantillon/, data/referentiel/ ou les grilles figées docs/grille-*.md.');
+  if (/(>|>>|\brm\b|\bmv\b|\bcp\b|\bsed\s+-i\b).*(cas\/|cas-hors-echantillon\b|data\/referentiel\/|docs\/grille-(evaluation|brouillons)\.md|prompts\/brouillon-v1\.md)/.test(cmd)) {
+    block('Écriture/suppression interdite dans cas/, cas-hors-echantillon/, data/referentiel/, les grilles figées docs/grille-*.md ou le prompt figé prompts/brouillon-v1.md.');
   }
 }
 

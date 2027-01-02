@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extraireNumeroSuivi, filtrer, NOTES_CLASSEES } from '../src/redaction/dossier.ts';
+import { TypeActionSchema } from '../src/schemas/referentiel.ts';
 import { CAS, preparer, referentiel } from './brouillon-aide.ts';
 
 /** Clés de tous les objets imbriqués. */
@@ -82,6 +83,20 @@ describe('notes du catalogue', () => {
     for (const { reference, notes_sav } of referentiel.produits) {
       expect(NOTES_CLASSEES[reference]!.map(({ segment }) => segment).join(' '), reference).toBe(notes_sav);
     }
+  });
+
+  it.each(TypeActionSchema.options)('%s : consigne d’information transmise pour une réponse d’information seulement', (type_action) => {
+    const { consignes } = preparer('cas-01', { type_action }).dossier.produits[0]!;
+    expect(consignes).toEqual(
+      type_action === 'REPONSE_INFORMATION'
+        ? [{ usage: 'information', texte: 'Connexion Wi-Fi 2,4 GHz uniquement.' }]
+        : [],
+    );
+  });
+
+  it.each(TypeActionSchema.options)('%s : consigne de retour toujours transmise', (type_action) => {
+    const { consignes } = preparer('cas-05', { type_action }).dossier.produits[0]!;
+    expect(consignes.map(({ usage }) => usage)).toEqual(['retour']);
   });
 
   it('une note modifiée n’est plus transmise', () => {

@@ -113,13 +113,14 @@ describe('CLI rediger', { timeout: 30_000 }, () => {
     [['tous', '--lot', 'toString'], 'Lot inconnu'],
     [['guides', '--lot', 'hors-echantillon'], 'lot initial'],
     [['guides', '--mock', '--live'], 'incompatibles'],
-    [['tous', '--live'], '--live refusé'],
-    [['cas-02', '--live'], '--live refusé'],
+    [['tous', '--live', '--lot', 'hors-echantillon'], '--live refusé'],
     [['cas-31', '--live', '--lot', 'hors-echantillon'], '--live refusé'],
-    [['tous'], '--live refusé', { LLM_MODE: 'live' }],
-    // Cible admise : seul l'absence de clé arrête la commande.
+    [['tous', '--lot', 'hors-echantillon'], '--live refusé', { LLM_MODE: 'live' }],
+    // Lot admis : seule l'absence de clé arrête la commande.
     [['guides', '--live'], 'Configuration du mode live invalide'],
-    [['cas-11', '--live'], 'Configuration du mode live invalide'],
+    [['cas-02', '--live'], 'Configuration du mode live invalide'],
+    [['tous', '--live', '--lot', 'initial'], 'Configuration du mode live invalide'],
+    [['tous'], 'Configuration du mode live invalide', { LLM_MODE: 'live' }],
   ])('refuse %j sans rien écrire', (args, message, env = {}) => {
     const { status, stderr } = lancer(args, env);
     expect(status).toBe(1);
@@ -130,22 +131,9 @@ describe('CLI rediger', { timeout: 30_000 }, () => {
 });
 
 describe('verrou --live', () => {
-  it('admet guides et chacun des 6 cas guidés du lot initial, rien d’autre', () => {
-    expect(CAS_GUIDES).toHaveLength(6);
-    const cibles = ['tous', 'guides', ...INITIALES.map(({ cas_id }) => cas_id)];
-    const admises = cibles.filter((cible) => {
-      try {
-        verifierLive('initial', cible);
-        return true;
-      } catch (erreur) {
-        expect(erreur).toBeInstanceOf(ErreurConfig);
-        return false;
-      }
-    });
-    expect(admises).toEqual(['guides', ...CAS_GUIDES]);
-    for (const cible of ['tous', 'guides', 'cas-01', 'cas-31']) {
-      expect(() => verifierLive('hors-echantillon', cible)).toThrow(ErreurConfig);
-    }
+  it('admet le lot initial et refuse le lot hors échantillon', () => {
+    expect(() => verifierLive('initial')).not.toThrow();
+    expect(() => verifierLive('hors-echantillon')).toThrow(ErreurConfig);
   });
 });
 
