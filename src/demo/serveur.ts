@@ -5,19 +5,30 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { z } from 'zod';
 import { RACINE_PROJET } from '../config.ts';
-import { chargerReferentiel } from '../data/loader.ts';
-import { MotifRefusSchema, VALIDATEURS } from '../schemas/journal.ts';
+import { chargerReferentiel, ErreurDonnees } from '../data/loader.ts';
+import type { Referentiel } from '../data/loader.ts';
+import type { Decision } from '../schemas/decision.ts';
+import {
+  CauseRejetSchema,
+  EliminatoireSchema,
+  MotifRefusSchema,
+  OrigineReponseSchema,
+  QualificationRevueSchema,
+  qualificationsAdmises,
+  VALIDATEURS,
+} from '../schemas/journal.ts';
 import {
   appliquerValidation,
   controlerModification,
   ErreurControle,
   ErreurValidation,
+  examinerReponse,
   ModificationsSchema,
 } from '../validation/dispatchSimule.ts';
-import type { OptionsValidation } from '../validation/dispatchSimule.ts';
+import type { OptionsValidation, Revue, TexteSoumis } from '../validation/dispatchSimule.ts';
 import { CHEMINS_DEMO, lireEtatDemo, reinitialiserDemo } from './etat.ts';
-import type { CheminsDemo, DossierDemo } from './etat.ts';
-import { presenterErreur, presenterFaits } from './presenter.ts';
+import type { CheminsDemo, DossierDemo, SourceBrouillons } from './etat.ts';
+import { presenterBrouillon, presenterConstat, presenterErreur, presenterFaits } from './presenter.ts';
 
 /** Jamais configurable : la démo ne doit pas être joignable depuis le réseau. */
 const HOTE = '127.0.0.1';
@@ -52,15 +63,33 @@ const CorpsVideSchema = z.strictObject({});
 // Enveloppes seulement (400) : le contenu est validé ensuite, avec ses propres motifs (422).
 const CorpsModificationsSchema = z.strictObject({
   modifications: z.record(z.string(), z.unknown()).optional(),
+  texte: z.record(z.string(), z.unknown()).optional(),
 });
 const CorpsApprobationSchema = CorpsModificationsSchema.extend({ validateur: z.unknown().optional() });
 const CorpsRejetSchema = z.strictObject({ motif: z.unknown().optional(), validateur: z.unknown().optional() });
+/** Champs propres au mode revue ; en démo, ils sont refusés comme tout champ inconnu. */
+const champsRevue = { qualification_revue: z.unknown().optional(), eliminatoires: z.unknown().optional() };
+const CorpsApprobationRevueSchema = CorpsApprobationSchema.extend(champsRevue);
+const CorpsRejetRevueSchema = CorpsRejetSchema.extend({ ...champsRevue, cause_rejet: z.unknown().optional() });
+
+const TexteSchema = z.strictObject({
+  origine: OrigineReponseSchema,
+  corps: z.string(),
+  confirme: z.boolean().optional(),
+});
+const RevueSchema = z.object({
+  qualification_revue: QualificationRevueSchema.optional(),
+  // Toujours explicites : une liste vide déclare qu'aucun critère n'est atteint.
+  eliminatoires: z.array(EliminatoireSchema),
+  cause_rejet: CauseRejetSchema.optional(),
+});
 const ValidateurSchema = z.object({ validateur: z.enum(VALIDATEURS).optional() });
 const RejetSchema = z.object({ motif: MotifRefusSchema, ...ValidateurSchema.shape });
 
 const TYPES_FR: Readonly<Record<string, string>> = {
   string: 'texte attendu',
   boolean: 'true ou false attendu',
+  array: 'liste attendue',
   object: 'objet JSON attendu',
   record: 'objet JSON attendu',
 };
@@ -202,38 +231,52 @@ function creerFile(): File {
 
 interface Contexte {
   readonly chemins: CheminsDemo;
+  readonly brouillons: SourceBrouillons | null;
+  /** `null` en démo. */
+  readonly revue: ContexteRevue | null;
   readonly publicDir: string;
   /** Passage obligé de tout ce qui écrit dans le dossier de la démo. */
   readonly enFile: File;
 }
 
-const presenterDossier = (dossier: DossierDemo) => ({ ...dossier, faits: presenterFaits(dossier.faits) });
+/** Le brouillon journalisé n'est jamais renvoyé tel quel : il contient la sortie brute d'un rejet. */
+const presenterDossier = ({ brouillon, ...dossier }: DossierDemo) => ({
+  ...dossier,
+  faits: presenterFaits(dossier.faits),
+  brouillon: brouillon && presenterBrouillon(brouillon, dossier.ticket, dossier.faits, dossier.proposition.decision),
+});
 
-const lireEtatPresente = (chemins: CheminsDemo) => {
-  const etat = lireEtatDemo(chemins);
-  return { ...etat, dossiers: etat.dossiers.map(presenterDossier) };
+const lireEtatPresente = ({ chemins, brouillons, revue }: Contexte) => {
+  const etat = lireEtatDemo(chemins, brouillons);
+  return {
+    ...etat,
+    dossiers: etat.dossiers.map(presenterDossier),
+    revue: revue && { ...revue, execution_id: brouillons?.executionId },
+  };
 };
 
-function trouverDossier(chemins: CheminsDemo, casId: string): DossierDemo {
-  const dossier = lireEtatDemo(chemins).dossiers.find(({ ticket }) => ticket.id === casId);
+function trouverDossier({ chemins, brouillons }: Contexte, casId: string): DossierDemo {
+  const dossier = lireEtatDemo(chemins, brouillons).dossiers.find(({ ticket }) => ticket.id === casId);
   if (!dossier) throw new ErreurHttp(404, ['Cas inconnu']);
   return dossier;
 }
 
 /** À exécuter dans la file : l'état est relu juste avant d'écrire. Un cas déjà décidé prime sur une saisie invalide. */
 function decider(
-  chemins: CheminsDemo,
+  contexte: Contexte,
   casId: string,
   choix: 'APPROVED' | 'REJECTED',
-  lireOptions: () => OptionsValidation,
+  lireOptions: (dossier: DossierDemo) => OptionsValidation,
 ): Reponse {
-  const { ticket, statut } = trouverDossier(chemins, casId);
+  const { chemins } = contexte;
+  const dossier = trouverDossier(contexte, casId);
+  const { ticket, statut } = dossier;
   if (statut !== 'en_attente') {
     throw new ErreurHttp(409, [`${casId} : déjà ${statut === 'approuve' ? 'approuvé' : 'rejeté'}`]);
   }
   const referentiel = chargerReferentiel(chemins.referentielDir);
-  const { validation } = appliquerValidation(choix, ticket, referentiel, chemins.sortieDir, lireOptions());
-  return json({ validation, dossier: presenterDossier(trouverDossier(chemins, casId)) });
+  const { validation } = appliquerValidation(choix, ticket, referentiel, chemins.sortieDir, lireOptions(dossier));
+  return json({ validation, dossier: presenterDossier(trouverDossier(contexte, casId)) });
 }
 
 function exigerSaisie<S extends z.ZodType>(schema: S, brut: unknown): z.output<S> {
@@ -242,35 +285,95 @@ function exigerSaisie<S extends z.ZodType>(schema: S, brut: unknown): z.output<S
   return saisie.donnees;
 }
 
+const SANS_BROUILLON = 'aucun brouillon pour ce cas, donc aucun texte à fournir';
+
+/** Brouillon et texte soumis, prêts pour `appliquerValidation()`. */
+function lireBrouillonSoumis({ brouillon }: DossierDemo, texte: unknown): Pick<OptionsValidation, 'brouillon'> {
+  if (!brouillon) {
+    if (texte !== undefined) throw new ErreurHttp(422, [SANS_BROUILLON]);
+    return {};
+  }
+  return { brouillon: { entree: brouillon, texte: texte === undefined ? undefined : exigerSaisie(TexteSchema, texte) } };
+}
+
+/** Jugement du relecteur, obligatoire en revue sauf pour un classement sans suite, hors des brouillons attendus. */
+function lireRevue({ revue }: Contexte, { brouillon }: DossierDemo, corps: object): { revue?: Revue } {
+  if (!revue) return {};
+  if (!brouillon) throw new ErreurDonnees('mode revue sans brouillon');
+  const champs: Record<string, unknown> = { ...corps };
+  const fournie = Object.keys(RevueSchema.shape).some((champ) => champs[champ] !== undefined);
+  if (brouillon.statut === 'sans_objet' && !fournie) return {};
+  const { qualification_revue, ...reste } = exigerSaisie(RevueSchema, corps);
+  return { revue: { ...reste, qualification: qualification_revue } };
+}
+
+/** Examen du texte pour la décision en cours de saisie : même fonction qu'à l'approbation. */
+function presenterExamen(dossier: DossierDemo, decision: Decision, texte: TexteSoumis | undefined, referentiel: Referentiel) {
+  const { brouillon: entree, proposition, ticket, faits } = dossier;
+  if (!entree) return null;
+  const examen = examinerReponse({ entree, texte }, proposition.decision, decision, ticket, faits, referentiel);
+  return {
+    etat: examen.reponse.etat_brouillon,
+    erreurs: examen.erreurs.map(presenterErreur),
+    avertissements: examen.avertissements.map(presenterConstat),
+    trame: examen.trame,
+    qualifications: qualificationsAdmises('APPROVED', examen.reponse),
+  };
+}
+
 async function traiterCas(
   requete: IncomingMessage,
-  { chemins, enFile }: Contexte,
+  contexte: Contexte,
   casId: string,
   action: string,
 ): Promise<Reponse> {
-  const { ticket, faits, proposition } = trouverDossier(chemins, casId);
+  const { chemins, enFile, revue } = contexte;
+  const dossier = trouverDossier(contexte, casId);
 
   // Le corps est lu hors de la file : un client lent ne bloque pas les autres requêtes.
   if (action === 'rejeter') {
-    const corps = await lireCorps(requete, CorpsRejetSchema);
+    const corps = await lireCorps(requete, revue ? CorpsRejetRevueSchema : CorpsRejetSchema);
     // Le schéma du journal laisse le motif optionnel ; l'interface, elle, l'exige.
-    return enFile(() => decider(chemins, casId, 'REJECTED', () => exigerSaisie(RejetSchema, corps)));
-  }
-
-  if (action === 'approuver') {
-    const { modifications = {}, validateur } = await lireCorps(requete, CorpsApprobationSchema);
     return enFile(() =>
-      decider(chemins, casId, 'APPROVED', () => ({
-        ...exigerSaisie(ValidateurSchema, { validateur }),
-        modifications: exigerSaisie(ModificationsSchema, modifications),
+      decider(contexte, casId, 'REJECTED', (actuel) => ({
+        ...exigerSaisie(RejetSchema, corps),
+        ...lireBrouillonSoumis(actuel, undefined),
+        ...lireRevue(contexte, actuel, corps),
       })),
     );
   }
-  const { modifications = {} } = await lireCorps(requete, CorpsModificationsSchema);
+
+  if (action === 'approuver') {
+    const corps = await lireCorps(requete, revue ? CorpsApprobationRevueSchema : CorpsApprobationSchema);
+    const { modifications = {}, texte, validateur } = corps;
+    return enFile(() =>
+      decider(contexte, casId, 'APPROVED', (actuel) => ({
+        ...exigerSaisie(ValidateurSchema, { validateur }),
+        modifications: exigerSaisie(ModificationsSchema, modifications),
+        ...lireBrouillonSoumis(actuel, texte),
+        ...lireRevue(contexte, actuel, corps),
+      })),
+    );
+  }
+  const { modifications = {}, texte } = await lireCorps(requete, CorpsModificationsSchema);
+  const malFormee = (erreurs: readonly string[]) =>
+    json({ valide: false, erreurs: erreurs.map(presenterErreur), avertissements: [] });
   const saisie = validerSaisie(ModificationsSchema, modifications);
-  if (!saisie.valide) return json({ valide: false, erreurs: saisie.erreurs.map(presenterErreur), avertissements: [] });
-  const { erreurs, avertissements } = controlerModification(proposition.decision, saisie.donnees, ticket, faits);
-  return json({ valide: erreurs.length === 0, erreurs: erreurs.map(presenterErreur), avertissements });
+  if (!saisie.valide) return malFormee(saisie.erreurs);
+  const texteLu = validerSaisie(TexteSchema.optional(), texte);
+  if (!texteLu.valide) return malFormee(texteLu.erreurs);
+  if (texte !== undefined && !dossier.brouillon) return malFormee([SANS_BROUILLON]);
+
+  const { ticket, faits, proposition } = dossier;
+  const { decision, erreurs, avertissements } = controlerModification(proposition.decision, saisie.donnees, ticket, faits);
+  const referentiel = chargerReferentiel(chemins.referentielDir);
+  const reponse = decision && presenterExamen(dossier, decision, texteLu.donnees, referentiel);
+  return json({
+    valide: erreurs.length === 0 && (reponse?.erreurs.length ?? 0) === 0,
+    erreurs: erreurs.map(presenterErreur),
+    avertissements,
+    ...(reponse ? { reponse } : {}),
+  });
 }
 
 function lireAsset(publicDir: string, { fichier, type }: { fichier: string; type: string }): Reponse {
@@ -287,7 +390,7 @@ async function router(
   chemin: string,
   contexte: Contexte,
 ): Promise<Reponse> {
-  const { chemins, publicDir, enFile } = contexte;
+  const { chemins, publicDir, enFile, revue } = contexte;
   controlerProvenance(requete);
 
   const asset = ASSETS.get(chemin);
@@ -297,14 +400,15 @@ async function router(
   }
   if (chemin === '/api/etat') {
     exigerMethode(requete, 'GET');
-    return json(lireEtatPresente(chemins));
+    return json(lireEtatPresente(contexte));
   }
   if (chemin === '/api/demo/reinitialiser') {
     exigerMethode(requete, 'POST');
+    if (revue) throw new ErreurHttp(403, ['Réinitialisation interdite en mode revue']);
     await lireCorps(requete, CorpsVideSchema);
     return enFile(() => {
       reinitialiserDemo(chemins);
-      return json(lireEtatPresente(chemins));
+      return json(lireEtatPresente(contexte));
     });
   }
   const [, casId, action] = ROUTE_CAS.exec(chemin) ?? [];
@@ -322,6 +426,11 @@ function traduireErreur(erreur: unknown): Reponse {
   return json({ erreurs: ['Erreur interne : voir le terminal de la démo'] }, 500);
 }
 
+export interface ContexteRevue {
+  readonly lot: string;
+  readonly mode: 'live' | 'mock';
+}
+
 export interface OptionsServeur {
   /** `0` laisse le système choisir un port libre. */
   readonly port?: number;
@@ -329,6 +438,11 @@ export interface OptionsServeur {
   /** Dossier de l'état de la démo, déjà préparé par initialiserDemo(). */
   readonly outputDir?: string;
   readonly casDir?: string;
+  readonly referentielDir?: string;
+  /** Passage de rédaction à présenter ; absent, l'interface fonctionne sans brouillon. */
+  readonly brouillons?: SourceBrouillons | null;
+  /** Active le mode revue, qui exige `brouillons` et interdit la réinitialisation. */
+  readonly revue?: ContexteRevue | null;
 }
 
 export interface ServeurDemo {
@@ -344,9 +458,15 @@ export async function demarrerServeur({
   publicDir = path.join(RACINE_PROJET, 'src/demo/public'),
   outputDir = CHEMINS_DEMO.sortieDir,
   casDir = CHEMINS_DEMO.casDir,
+  referentielDir = CHEMINS_DEMO.referentielDir,
+  brouillons = null,
+  revue = null,
 }: OptionsServeur = {}): Promise<ServeurDemo> {
+  if (revue && !brouillons) throw new ErreurDonnees('mode revue : passage de rédaction attendu');
   const contexte: Contexte = {
-    chemins: { ...CHEMINS_DEMO, casDir, sortieDir: outputDir },
+    chemins: { ...CHEMINS_DEMO, casDir, referentielDir, sortieDir: outputDir },
+    brouillons,
+    revue,
     publicDir,
     enFile: creerFile(),
   };

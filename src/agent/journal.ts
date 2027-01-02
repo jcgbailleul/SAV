@@ -86,8 +86,9 @@ const cheminBrouillons = (revueDir: string): string => path.join(revueDir, 'brou
 export const journaliserBrouillon = (revueDir: string, entree: EntreeBrouillon): string =>
   ajouterLigne(cheminBrouillons(revueDir), EntreeBrouillonSchema, entree);
 
-export const lireBrouillons = (revueDir: string): EntreeBrouillon[] =>
-  lire(cheminBrouillons(revueDir), EntreeBrouillonSchema);
+export const lireFichierBrouillons = (fichier: string): EntreeBrouillon[] => lire(fichier, EntreeBrouillonSchema);
+
+export const lireBrouillons = (revueDir: string): EntreeBrouillon[] => lireFichierBrouillons(cheminBrouillons(revueDir));
 
 /** Dernier brouillon rédigé pour cette décision précise, tous passages confondus. */
 export const trouverBrouillon = (

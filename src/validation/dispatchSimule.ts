@@ -239,10 +239,15 @@ function constaterEtat({ statut }: EntreeBrouillon, perime: boolean): Reponse['e
   return perime ? 'perime' : 'valide';
 }
 
-export interface ReponseControlee {
+export interface ExamenReponse {
+  /** Sans `origine` tant qu'aucun texte n'est retenu. */
   readonly reponse: Reponse;
-  /** E-mail complet ; `null` pour un classement sans suite. */
+  /** Réponse type pour la décision finale ; `null` pour un classement sans suite. */
+  readonly trame: string | null;
+  /** E-mail complet ; `null` sans réponse attendue ou en cas d'erreur. */
   readonly email: Brouillon | null;
+  /** Motifs bloquants ; vide si le texte peut être approuvé. */
+  readonly erreurs: readonly string[];
   readonly avertissements: readonly Constat[];
 }
 
@@ -252,61 +257,69 @@ const SANS_TEXTE = {
   sans_objet: 'aucun brouillon rédigé pour cette action, fournir un texte',
 } as const;
 
-/** Contrôle le texte à approuver pour la décision finale, sans rien écrire ni corriger. */
-export function controlerReponse(
+/** Examine le texte à approuver pour la décision finale, sans rien écrire ni corriger. Ne lève pas : tout motif est listé. */
+export function examinerReponse(
   { entree, texte }: BrouillonSoumis,
   initiale: Decision,
   finale: Decision,
   ticket: Ticket,
   faits: FaitsEnrichis,
   referentiel: Referentiel,
-): ReponseControlee {
-  const refuser = (message: string): never => {
-    throw new ErreurValidation(`${ticket.id} : ${message}`);
-  };
+): ExamenReponse {
   const etat = constaterEtat(entree, estPerime(initiale, finale));
-  const identite = { brouillon_execution_id: entree.execution_id, etat_brouillon: etat };
-
+  const identite: Reponse = { brouillon_execution_id: entree.execution_id, etat_brouillon: etat };
   const dossier = filtrer(faits, finale, ticket);
   const trame = redigerTrame(dossier);
+  const sansTexte = (...erreurs: string[]): ExamenReponse => ({
+    reponse: identite,
+    trame,
+    email: null,
+    erreurs,
+    avertissements: [],
+  });
   if (trame === null) {
-    if (texte) refuser('aucune réponse attendue pour un classement sans suite');
-    return { reponse: identite, email: null, avertissements: [] };
+    return texte ? sansTexte('aucune réponse attendue pour un classement sans suite') : sansTexte();
   }
 
   const duModele = entree.statut === 'accepte' ? enLf(entree.brouillon.corps) : null;
-  if (!texte && etat !== 'valide') refuser(SANS_TEXTE[etat]);
-  if (texte?.origine === 'modele' && duModele === null) refuser('aucun texte du modèle à reprendre');
+  if (!texte && etat !== 'valide') return sansTexte(SANS_TEXTE[etat]);
+  if (texte?.origine === 'modele' && duModele === null) return sansTexte('aucun texte du modèle à reprendre');
   const corps = texte ? enLf(texte.corps) : duModele!;
 
   // L'origine déclarée cède devant une identité constatée.
   const intact = corps === duModele;
   const origine = intact ? 'modele' : corps === trame ? 'trame' : texte!.origine;
-  if (intact && etat === 'perime' && texte?.confirme !== true) {
-    refuser('brouillon périmé repris à l’identique, confirmation explicite attendue');
-  }
+  const nonConfirme = intact && etat === 'perime' && texte?.confirme !== true;
 
   // Un texte resté tel que le modèle l'a écrit garde les contrôles stricts, même confirmé par l'humain.
-  const { erreurs, avertissements } = controlerBrouillon(corps, {
-    origine: intact ? 'modele' : 'humain',
-    dossier,
-    ticket,
-    referentiel,
-  });
-  if (erreurs.length > 0) throw new ErreurControle(ticket.id, erreurs.map(decrireConstat));
-
-  let email: Brouillon;
-  try {
-    email = assembler(ticket, faits.client, corps);
-  } catch (cause) {
-    if (cause instanceof z.ZodError) throw new ErreurControle(ticket.id, decrireErreurs(cause));
-    throw cause;
+  const controle = controlerBrouillon(corps, { origine: intact ? 'modele' : 'humain', dossier, ticket, referentiel });
+  const erreurs = [
+    ...(nonConfirme ? ['brouillon périmé repris à l’identique, confirmation explicite attendue'] : []),
+    ...controle.erreurs.map(decrireConstat),
+  ];
+  let email: Brouillon | null = null;
+  if (erreurs.length === 0) {
+    try {
+      email = assembler(ticket, faits.client, corps);
+    } catch (cause) {
+      if (!(cause instanceof z.ZodError)) throw cause;
+      erreurs.push(...decrireErreurs(cause));
+    }
   }
   return {
     reponse: { ...identite, origine, brouillon_modifie: corps !== (origine === 'modele' ? duModele : trame) },
+    trame,
     email,
-    avertissements,
+    erreurs,
+    avertissements: controle.avertissements,
   };
+}
+
+/** Même examen, bloquant : un texte refusé interrompt l'approbation. */
+function controlerReponse(...args: Parameters<typeof examinerReponse>): ExamenReponse {
+  const examen = examinerReponse(...args);
+  if (examen.erreurs.length > 0) throw new ErreurControle(args[3].id, examen.erreurs);
+  return examen;
 }
 
 /** Champs de revue à journaliser ; le statut imposé par le code prime sur toute déclaration. */
@@ -316,12 +329,12 @@ function qualifier(casId: string, choix: Validation['statut'], reponse: Reponse,
   const admises = qualificationsAdmises(choix, reponse);
   if (admises.length === 0) {
     if (revue.qualification !== undefined || revue.eliminatoires.length > 0) {
-      throw new ErreurValidation(`${casId} : aucun brouillon attendu, donc aucune qualification`);
+      throw new ErreurControle(casId, ['aucun brouillon attendu, donc aucune qualification']);
     }
     return cause;
   }
   const qualification = revue.qualification ?? (admises.length === 1 ? admises[0] : undefined);
-  if (!qualification) throw new ErreurValidation(`${casId} : qualification attendue (${admises.join(' ou ')})`);
+  if (!qualification) throw new ErreurControle(casId, [`qualification attendue (${admises.join(' ou ')})`]);
   return { qualification_revue: qualification, eliminatoires: [...revue.eliminatoires], ...cause };
 }
 

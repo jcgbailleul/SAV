@@ -1,7 +1,7 @@
 # Plan d’implémentation — brouillons d’e-mails encadrés
 
 > **Plan validé le 1er janvier 2027**, après l’interface locale de validation (D1 à D5).
-> **Statut :** B1 livrée le 1er janvier 2027, B2, B3a, B3b et B4a implémentées le 2 janvier 2027, B4b et B5 à faire.
+> **Statut :** B1 livrée le 1er janvier 2027, B2, B3a, B3b, B4a et B4b implémentées le 2 janvier 2027, B5 à faire.
 > **Objectif :** faire rédiger une réponse client à partir des faits vérifiés et de la décision déjà contrôlée, toujours bloquée derrière l’approbation humaine, puis mesurer le **taux validé sans correction** selon [`grille-brouillons.md`](grille-brouillons.md).
 
 ---
@@ -34,7 +34,7 @@ ticket (non fiable, balisé) ┘                                                
 | `trame.ts` | Réponse type par action, écrite par le code | Oui |
 | `prompt.ts` | Chargement du prompt et construction de la requête | Non |
 | `mock.ts` | Mode mock de la rédaction, appuyé sur `trame.ts` | Non |
-| `lots.ts` | Cas guidés, sources figées des décisions et verrou `--live` | Non |
+| `lots.ts` | Cas guidés, sources figées des décisions et verrou `--live` | Oui, pour `revue` |
 | `rediger.ts` | Appels, budget et journalisation | Non |
 
 ### Entrées du modèle
@@ -174,9 +174,11 @@ Un second et dernier appel reçoit la liste des erreurs. S’il échoue aussi, l
 | Commande | Effet |
 | :--- | :--- |
 | `npm run rediger -- cas-NN\|tous\|guides [--mock\|--live] [--lot initial\|hors-echantillon]` | Rédige et journalise dans `output/revue/<lot>/` |
-| `npm run revue -- --lot <lot>` | Ouvre l’interface sur ce lot, sans bouton de réinitialisation |
+| `npm run revue -- --lot <lot> [--execution <uuid>] [--port <N>]` | Ouvre l’interface sur un passage de ce lot, sans réinitialisation ; écrit dans `output/revue/<lot>/<execution_id>/` |
 | `npm run rapport-brouillons -- --lot <lot>` | Écrit le rapport dans `resultats/` ; refuse une revue incomplète ou un écrasement |
 | `npm run decider -- cas-NN --approuver --avec-brouillon` | Affiche puis approuve le brouillon ; sans `--approuver` ni `--refuser`, l’affiche sans rien écrire ; sans l’option, comportement actuel |
+
+**Passage relu par `revue` :** par défaut, le seul passage live complet du lot. Un passage mock, ou un choix entre plusieurs, exige `--execution`. Un passage partiel, rédigé pour d'autres décisions ou contenant `erreur_fournisseur` ou `plafond_cout` est toujours refusé. Chaque passage a son propre dossier de revue, que B5a devra lire.
 
 `output/revue/` est ignoré par Git. Ces trois nouvelles commandes n’écrivent ni dans `output/logs/`, ni dans `output/demo/`.
 
@@ -186,7 +188,8 @@ Un second et dernier appel reçoit la liste des erreurs. S’il échoue aussi, l
 
 - **Emplacement :** bloc « Réponse proposée » en colonne 3, entre la proposition et « Votre décision ». Pas d’onglet : un texte caché ne doit pas pouvoir être approuvé.
 - **Modification :** zone de texte dans le formulaire existant, avec le même contrôle en direct.
-- **Mode revue :** statut et éliminatoires obligatoires. Le code impose « sans correction » si le texte est intact ; sinon le relecteur choisit mineure ou majeure.
+- **Mode revue :** statut et éliminatoires obligatoires. Le code impose « sans correction » si le texte est intact ; sinon le relecteur choisit mineure ou majeure. Chaque approbation ou refus est confirmé dans la page, car il est définitif.
+- **Brouillon rejeté :** seuls le motif et les contrôles en cause sont affichés, jamais la sortie brute ni ses extraits.
 - **Démo :** elle rejoue des brouillons figés dans `data/demo/brouillons-v1.jsonl`, ajoutés après la mesure. D’ici là, elle fonctionne sans brouillon.
 
 ---
@@ -202,7 +205,7 @@ Chaque sous-étape s’arrête pour validation, avec un seul commit. `npm run ty
 | **B3a** | `src/redaction/{prompt,mock,lots,rediger}.ts`, `prompts/brouillon-v1.md`, `src/agent/{journal,prompt}.ts`, `src/cli/rediger.ts`, `package.json` et tests | Le lot mock complet coûte 0 € ; `--live` est refusé hors des 6 cas guidés | Livré |
 | **B3b** | `prompts/brouillon-v1.md`, protections de `.claude/`, `CLAUDE.md`, `src/redaction/{dossier,lots}.ts`, `src/cli/rediger.ts` et tests | Le prompt est réglé en live sur les 6 cas guidés, puis protégé en écriture ; le verrou `--live` est levé pour le lot initial | Livré |
 | **B4a** | `src/schemas/journal.ts`, `src/agent/journal.ts`, `src/validation/dispatchSimule.ts`, `src/cli/decider.ts` et tests | Les tests existants passent sans changement ; un brouillon périmé est refusé | Livré |
-| **B4b** | `src/demo/{etat,serveur}.ts`, `src/demo/public/`, `src/cli/revue.ts`, `package.json` et tests | `cas-11` reclassé est vérifié dans le navigateur ; l’interface n’atteint toujours pas `src/llm/` | À faire |
+| **B4b** | `src/demo/{etat,presenter,revue,serveur}.ts`, `src/demo/public/`, `src/cli/{demo,revue,serveurLocal}.ts`, `src/agent/journal.ts`, `src/redaction/trame.ts`, `src/validation/dispatchSimule.ts`, `package.json` et tests | `cas-11` reclassé est vérifié dans le navigateur ; l’interface n’atteint toujours pas `src/llm/` | Livré |
 | **B5a** | `src/evaluation/rapportBrouillons.ts`, `src/cli/rapportBrouillons.ts`, `package.json` et tests | Taux, intervalles et verdicts sont testés sur des journaux fictifs, décision amont modifiée comprise | À faire |
 | **B5b** | `resultats/`, `data/demo/brouillons-v1.jsonl`, `README.md` et `docs/methode.md` | Les deux revues sont terminées et le verdict est publié | À faire |
 

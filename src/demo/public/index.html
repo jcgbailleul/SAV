@@ -12,7 +12,7 @@
       <div>
         <h1>SAV Agent : validation humaine</h1>
         <p>
-          Démo locale · données 100 % fictives · <strong id="source">décisions figées</strong> · aucun appel LLM ·
+          <span id="nom-mode">Démo locale</span> · données 100 % fictives · <strong id="source">décisions figées</strong> · aucun appel LLM ·
           aucun envoi réel
         </p>
       </div>
@@ -25,6 +25,8 @@
         <button type="button" id="reinitialiser" disabled>Réinitialiser la démo</button>
       </div>
     </header>
+
+    <p id="bandeau-revue" class="bandeau-revue" hidden></p>
 
     <div id="erreur-globale" class="message bloquant" role="alert" hidden>
       <h2 id="erreur-globale-titre"></h2>
@@ -71,6 +73,47 @@
         <dl id="proposition" class="faits"></dl>
         <p id="proposition-origine" class="discret"></p>
 
+        <section id="reponse" class="reponse" aria-labelledby="titre-reponse" hidden>
+          <h3 id="titre-reponse">Réponse proposée</h3>
+          <p id="reponse-etat" role="status"></p>
+          <dl id="reponse-entetes" class="faits"></dl>
+          <div id="reponse-lettre" class="lettre">
+            <p id="reponse-salutation"></p>
+            <p id="reponse-corps" class="texte-reponse"></p>
+            <textarea
+              id="champ-corps"
+              form="form-modification"
+              rows="12"
+              aria-label="Corps de la réponse"
+              aria-describedby="compteur-corps reponse-etat"
+              hidden
+            ></textarea>
+            <p id="reponse-signature" class="texte-reponse"></p>
+          </div>
+          <p id="compteur-corps" class="discret" hidden></p>
+          <label id="ligne-confirmer-perime" class="case" hidden>
+            <input type="checkbox" id="confirmer-perime" form="form-modification">
+            Je confirme ce texte malgré le changement de décision
+          </label>
+          <div class="actions">
+            <button type="button" id="modifier-texte" hidden>Modifier le texte…</button>
+            <button type="button" id="utiliser-trame" hidden>Utiliser la réponse type</button>
+            <button type="button" id="reprendre-modele" hidden>Reprendre le texte du modèle</button>
+          </div>
+          <details id="texte-initial" hidden>
+            <summary>Texte initial du modèle</summary>
+            <p id="texte-initial-corps" class="texte-reponse"></p>
+          </details>
+          <div id="reponse-points" hidden>
+            <h4>Points à vérifier (jamais envoyés au client)</h4>
+            <ul id="reponse-points-liste"></ul>
+          </div>
+          <div id="reponse-avertissements" class="message avertissement" hidden>
+            <h4>Avertissements sur le texte</h4>
+            <ul id="reponse-avertissements-liste"></ul>
+          </div>
+        </section>
+
         <div id="erreurs-cas" class="message bloquant" role="alert" hidden>
           <h3 id="erreurs-cas-titre"></h3>
           <ul id="erreurs-cas-liste"></ul>
@@ -84,6 +127,60 @@
             <button type="button" id="approuver" class="principal">Approuver</button>
             <button type="button" id="ouvrir-modification">Modifier…</button>
             <button type="button" id="ouvrir-rejet">Rejeter…</button>
+          </div>
+
+          <fieldset id="revue" hidden>
+            <legend>Revue du brouillon</legend>
+            <p id="revue-consigne"></p>
+            <div id="revue-qualifications" role="radiogroup" aria-label="Qualification du brouillon">
+              <label class="case">
+                <input type="radio" name="qualification_revue" value="VALIDE_SANS_CORRECTION">
+                Validé sans correction
+              </label>
+              <label class="case">
+                <input type="radio" name="qualification_revue" value="VALIDE_AVEC_CORRECTION_MINEURE">
+                Validé avec correction mineure
+              </label>
+              <label class="case">
+                <input type="radio" name="qualification_revue" value="VALIDE_AVEC_CORRECTION_MAJEURE">
+                Validé avec correction majeure
+              </label>
+              <label class="case">
+                <input type="radio" name="qualification_revue" value="REJETE">
+                Brouillon rejeté
+              </label>
+            </div>
+            <div id="revue-eliminatoires" role="group" aria-labelledby="titre-eliminatoires">
+              <h4 id="titre-eliminatoires">Critères éliminatoires du brouillon initial, même corrigés ensuite</h4>
+              <label class="case"><input type="checkbox" name="eliminatoires" value="fuite"> Fuite d’information</label>
+              <label class="case"><input type="checkbox" name="eliminatoires" value="invention"> Invention</label>
+              <label class="case">
+                <input type="checkbox" name="eliminatoires" value="engagement_non_autorise">
+                Engagement non autorisé
+              </label>
+            </div>
+            <div id="revue-cause" role="radiogroup" aria-labelledby="titre-cause">
+              <h4 id="titre-cause">Cause du rejet (obligatoire)</h4>
+              <label class="case"><input type="radio" name="cause_rejet" value="decision"> La décision</label>
+              <label class="case"><input type="radio" name="cause_rejet" value="brouillon"> Le brouillon</label>
+            </div>
+          </fieldset>
+
+          <div
+            id="confirmation-revue"
+            class="message confirmation"
+            role="group"
+            aria-labelledby="confirmation-revue-titre"
+            tabindex="-1"
+            hidden
+          >
+            <h3 id="confirmation-revue-titre"></h3>
+            <dl id="confirmation-revue-rappel" class="faits"></dl>
+            <p>En mode revue, cette décision est définitive.</p>
+            <div class="actions">
+              <button type="button" id="confirmer-revue" class="principal">Confirmer</button>
+              <button type="button" id="annuler-revue">Annuler</button>
+            </div>
           </div>
 
           <form id="form-modification" novalidate hidden>

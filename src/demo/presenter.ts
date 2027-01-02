@@ -6,7 +6,13 @@ import type {
   FicheProduit,
   SourceConsultee,
 } from '../enrichissement/enrichir.ts';
+import { filtrer } from '../redaction/dossier.ts';
+import { composerEntete, redigerTrame, SIGNATURE } from '../redaction/trame.ts';
+import type { Ticket } from '../data/loader.ts';
+import { CodeControleSchema } from '../schemas/brouillon.ts';
+import type { CodeControle, Constat, EntreeBrouillon } from '../schemas/brouillon.ts';
 import type { Decision } from '../schemas/decision.ts';
+import type { QualificationRevue } from '../schemas/journal.ts';
 import type { ResolutionSav } from '../schemas/referentiel.ts';
 
 // Fonctions pures : elles mettent en mots les faits déjà calculés, sans rien recalculer ni juger.
@@ -222,6 +228,36 @@ const LIBELLES_CHAMPS: Readonly<Record<string, string>> = {
   suggestion_logistique: 'Suggestion logistique',
   justification: 'Justification',
   motif: 'Motif',
+  corps: 'Corps de la réponse',
+  objet: 'Objet',
+  destinataire: 'Destinataire',
+  origine: 'Origine du texte',
+  qualification_revue: 'Qualification',
+  eliminatoires: 'Critères éliminatoires',
+  cause_rejet: 'Cause du rejet',
+  reponse: 'Réponse',
+};
+
+const LIBELLES_CONTROLES: Readonly<Record<CodeControle, string>> = {
+  format: 'Format',
+  salutation_double: 'Salutation en double',
+  signature_double: 'Signature en double',
+  contact: 'Coordonnées',
+  autre_client: 'Autre client',
+  information_interne: 'Information interne',
+  fuite_prompt: 'Extrait du prompt',
+  identifiant_non_ancre: 'Identifiant absent du dossier',
+  valeur_non_ancree: 'Valeur absente du dossier',
+  coherence_action: 'Cohérence avec l’action',
+  forme_a_relire: 'À relire',
+};
+
+/** Mêmes libellés que les choix de src/demo/public/index.html ; un test vérifie l'accord. */
+export const LIBELLES_QUALIFICATIONS: Readonly<Record<QualificationRevue, string>> = {
+  VALIDE_SANS_CORRECTION: 'Validé sans correction',
+  VALIDE_AVEC_CORRECTION_MINEURE: 'Validé avec correction mineure',
+  VALIDE_AVEC_CORRECTION_MAJEURE: 'Validé avec correction majeure',
+  REJETE: 'Brouillon rejeté',
 };
 
 /** Fragments techniques des contrôles partagés avec l'agent, dont les messages ne changent pas. */
@@ -236,13 +272,57 @@ const FRAGMENTS: readonly (readonly [string, string])[] = [
 /** Met un motif de blocage en mots du métier ; le code d'une valeur reste entre parenthèses. */
 export function presenterErreur(erreur: string): string {
   const traduite = FRAGMENTS.reduce((texte, [code, mots]) => texte.replace(code, mots), erreur);
+  const codes: Readonly<Record<string, string>> = { ...LIBELLES_CODES, ...LIBELLES_QUALIFICATIONS };
+  const champs: Readonly<Record<string, string>> = { ...LIBELLES_CHAMPS, ...LIBELLES_CONTROLES };
   return traduite
     .replace(/^([a-z_]+) : /, (prefixe, champ: string) =>
-      Object.hasOwn(LIBELLES_CHAMPS, champ) ? `${LIBELLES_CHAMPS[champ]} : ` : prefixe,
+      Object.hasOwn(champs, champ) ? `${champs[champ]} : ` : prefixe,
     )
     .replace(/\b[A-Z]+(?:_[A-Z]+)*\b/g, (code) =>
-      Object.hasOwn(LIBELLES_CODES, code) ? `«\u00a0${LIBELLES_CODES[code as keyof typeof LIBELLES_CODES]}\u00a0» (${code})` : code,
+      Object.hasOwn(codes, code) ? `«\u00a0${codes[code]}\u00a0» (${code})` : code,
     );
+}
+
+export const presenterConstat = ({ code, message, extrait }: Constat): string =>
+  `${LIBELLES_CONTROLES[code]} : ${message}${extrait ? ` (« ${extrait} »)` : ''}`;
+
+const MOTIFS_REJET: Readonly<Record<Extract<EntreeBrouillon, { statut: 'rejete' }>['motif'], string>> = {
+  json_invalide: 'Sortie du modèle illisible',
+  schema_invalide: 'Sortie du modèle non conforme',
+  reponse_incomplete: 'Réponse du modèle incomplète',
+  controle_brouillon: 'Texte bloqué par les contrôles',
+  erreur_fournisseur: 'Erreur technique du fournisseur',
+  plafond_cout: 'Plafond de coût atteint',
+};
+
+/**
+ * Contrôles en cause dans un brouillon rejeté. Les erreurs journalisées peuvent citer la sortie brute :
+ * seuls les noms des contrôles sont repris, jamais un message ni un extrait.
+ */
+function nommerControles(erreurs: readonly string[]): string[] {
+  const codes = CodeControleSchema.options.filter((code) =>
+    erreurs.some((erreur) => erreur.replace(/^appel \d+ : /, '').startsWith(`${code} : `)),
+  );
+  return codes.map((code) => LIBELLES_CONTROLES[code]);
+}
+
+/** Ce que l'interface affiche d'un brouillon ; champs nommés un à un, sans la sortie brute du modèle. */
+export function presenterBrouillon(entree: EntreeBrouillon, ticket: Ticket, faits: FaitsEnrichis, decision: Decision) {
+  return {
+    statut: entree.statut,
+    execution_id: entree.execution_id,
+    /** Posés par le code autour du texte, comme à l'approbation. */
+    entete: { ...composerEntete(ticket, faits.client), signature: SIGNATURE },
+    corps: entree.statut === 'accepte' ? entree.brouillon.corps : null,
+    points_a_verifier: entree.statut === 'accepte' ? entree.points_a_verifier : [],
+    avertissements: entree.statut === 'accepte' ? entree.avertissements.map(presenterConstat) : [],
+    rejet:
+      entree.statut === 'rejete'
+        ? { motif: MOTIFS_REJET[entree.motif], controles: nommerControles(entree.erreurs) }
+        : null,
+    /** Réponse type pour la décision proposée ; `null` pour un classement sans suite. */
+    trame: redigerTrame(filtrer(faits, decision, ticket)),
+  };
 }
 
 /** Traduit les faits en sections lisibles, toujours les mêmes et dans le même ordre. */

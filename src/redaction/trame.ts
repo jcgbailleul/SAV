@@ -19,16 +19,23 @@ export function formaterDate(iso: string): string {
   return `${jour === 1 ? '1er' : jour} ${MOIS[mois - 1]} ${annee}`;
 }
 
+/** Ce que le code pose autour du corps, avec la signature. */
+export const composerEntete = (ticket: Pick<Ticket, 'expediteur' | 'objet'>, client: FaitsEnrichis['client']) => ({
+  destinataire: ticket.expediteur,
+  objet: /^\s*re\s*:/i.test(ticket.objet) ? ticket.objet : `Re: ${ticket.objet}`,
+  salutation: client ? `Bonjour ${client.prenom} ${client.nom},` : 'Bonjour,',
+});
+
 /** Pose l'en-tête, la salutation et la signature ; le corps n'est jamais retouché. */
 export function assembler(
   ticket: Pick<Ticket, 'expediteur' | 'objet'>,
   client: FaitsEnrichis['client'],
   corps: string,
 ): Brouillon {
-  const salutation = client ? `Bonjour ${client.prenom} ${client.nom},` : 'Bonjour,';
+  const { destinataire, objet, salutation } = composerEntete(ticket, client);
   return BrouillonSchema.parse({
-    destinataire: ticket.expediteur,
-    objet: /^\s*re\s*:/i.test(ticket.objet) ? ticket.objet : `Re: ${ticket.objet}`,
+    destinataire,
+    objet,
     corps,
     texte_complet: `${salutation}\n\n${corps}\n\n${SIGNATURE}`,
   });
