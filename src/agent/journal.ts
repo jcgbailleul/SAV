@@ -89,6 +89,13 @@ export const journaliserBrouillon = (revueDir: string, entree: EntreeBrouillon):
 export const lireBrouillons = (revueDir: string): EntreeBrouillon[] =>
   lire(cheminBrouillons(revueDir), EntreeBrouillonSchema);
 
+/** Dernier brouillon rédigé pour cette décision précise, tous passages confondus. */
+export const trouverBrouillon = (
+  revueDir: string,
+  { cas_id, execution_id }: Pick<EntreeJournal, 'cas_id' | 'execution_id'>,
+): EntreeBrouillon | undefined =>
+  lireBrouillons(revueDir).findLast((e) => e.cas_id === cas_id && e.decision_execution_id === execution_id);
+
 export interface LigneNonConforme {
   /** Numéro de ligne dans decisions.jsonl. */
   readonly ligne: number;

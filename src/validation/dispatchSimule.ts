@@ -6,10 +6,21 @@ import { journaliserValidation, lireDecisions, lireValidations } from '../agent/
 import type { Referentiel, Ticket } from '../data/loader.ts';
 import { enrichir } from '../enrichissement/enrichir.ts';
 import type { FaitsEnrichis } from '../enrichissement/enrichir.ts';
+import { controlerBrouillon } from '../redaction/controler.ts';
+import { filtrer } from '../redaction/dossier.ts';
+import { assembler, redigerTrame } from '../redaction/trame.ts';
+import type { Brouillon, Constat, EntreeBrouillon } from '../schemas/brouillon.ts';
 import { DecisionSchema } from '../schemas/decision.ts';
 import type { Decision } from '../schemas/decision.ts';
-import { MotifRefusSchema } from '../schemas/journal.ts';
-import type { EntreeAcceptee, Validation } from '../schemas/journal.ts';
+import { MotifRefusSchema, qualificationsAdmises, ValidationSchema } from '../schemas/journal.ts';
+import type {
+  CauseRejet,
+  Eliminatoire,
+  EntreeAcceptee,
+  QualificationRevue,
+  Reponse,
+  Validation,
+} from '../schemas/journal.ts';
 
 export const CONSIGNE_RENFORCE = 'Emballage renforcé obligatoire';
 export const CONSIGNE_LITHIUM = 'Étiquetage transport lithium-ion requis';
@@ -105,6 +116,30 @@ export function controlerModification(
   };
 }
 
+/** Corps proposé par l'humain, sans salutation ni signature : le code les pose. */
+export interface TexteSoumis {
+  /** Texte de départ ; corrigé par le code si le corps est identique à l'autre texte. */
+  readonly origine: NonNullable<Reponse['origine']>;
+  readonly corps: string;
+  /** Exigé pour garder à l'identique un brouillon périmé. */
+  readonly confirme?: boolean | undefined;
+}
+
+export interface BrouillonSoumis {
+  readonly entree: EntreeBrouillon;
+  /** Absent : le brouillon du modèle est approuvé tel quel, s'il est encore valide. */
+  readonly texte?: TexteSoumis | undefined;
+}
+
+/** Jugement du relecteur (docs/grille-brouillons.md). */
+export interface Revue {
+  /** Inutile si le code impose le statut ; refusée si elle le contredit. */
+  readonly qualification?: QualificationRevue | undefined;
+  readonly eliminatoires: readonly Eliminatoire[];
+  /** Réservée à un refus. */
+  readonly cause_rejet?: CauseRejet | undefined;
+}
+
 export interface OptionsValidation {
   /** Réservé à un refus. */
   readonly motif?: string | undefined;
@@ -112,12 +147,18 @@ export interface OptionsValidation {
   readonly modifications?: Modifications | undefined;
   /** Profil qui décide ; tracé au journal, jamais dans les fiches. */
   readonly validateur?: string | undefined;
+  /** Sans lui, aucun texte n'est écrit ni tracé. */
+  readonly brouillon?: BrouillonSoumis | undefined;
+  /** Exige `brouillon`. */
+  readonly revue?: Revue | undefined;
 }
 
 export interface Resultat {
   readonly validation: Validation;
   /** Chemins absolus des fichiers écrits ; vide après un refus. */
   readonly fichiers: readonly string[];
+  /** Points à relire dans le texte approuvé ; vide sans brouillon. */
+  readonly avertissements: readonly Constat[];
 }
 
 /** Consignes imposées par docs/politique-sav.md (§ 3 et 4), calculées depuis les fiches produit. */
@@ -158,7 +199,7 @@ function construireFicheLogistique(decision: Decision, faits: FaitsEnrichis, ref
 }
 
 /** Dernière entrée du cas, si elle attend encore une décision humaine. */
-function trouverEntreeEnAttente(outputDir: string, casId: string): EntreeAcceptee {
+export function trouverEntreeEnAttente(outputDir: string, casId: string): EntreeAcceptee {
   const entree = lireDecisions(outputDir).findLast((e) => e.cas_id === casId);
   if (!entree) throw new ErreurValidation(`${casId} : aucune décision journalisée, lancer d'abord « traiter »`);
 
@@ -173,13 +214,131 @@ function trouverEntreeEnAttente(outputDir: string, casId: string): EntreeAccepte
   return entree;
 }
 
+const CHAMPS_PERIMANTS = ['categorie', 'type_action', 'suggestion_logistique'] as const;
+
+export const estPerime = (initiale: Decision, finale: Decision): boolean =>
+  CHAMPS_PERIMANTS.some((champ) => initiale[champ] !== finale[champ]);
+
+/** Seul écart toléré par la grille : le navigateur peut changer les retours à la ligne. */
+const enLf = (texte: string): string => texte.replaceAll('\r\n', '\n');
+
+const decrireConstat = ({ code, message, extrait }: Constat): string =>
+  `${code} : ${message}${extrait ? ` (« ${extrait} »)` : ''}`;
+
+function verifierAppariement(entree: EntreeBrouillon, { cas_id, execution_id, decision }: EntreeAcceptee): void {
+  if (entree.cas_id !== cas_id || entree.decision_execution_id !== execution_id) {
+    throw new ErreurValidation(`${cas_id} : brouillon rédigé pour une autre décision`);
+  }
+  if ((entree.statut === 'sans_objet') !== (decision.type_action === 'CLASSEMENT_SANS_SUITE')) {
+    throw new ErreurValidation(`${cas_id} : brouillon incohérent avec l'action ${decision.type_action}`);
+  }
+}
+
+function constaterEtat({ statut }: EntreeBrouillon, perime: boolean): Reponse['etat_brouillon'] {
+  if (statut !== 'accepte') return statut;
+  return perime ? 'perime' : 'valide';
+}
+
+export interface ReponseControlee {
+  readonly reponse: Reponse;
+  /** E-mail complet ; `null` pour un classement sans suite. */
+  readonly email: Brouillon | null;
+  readonly avertissements: readonly Constat[];
+}
+
+const SANS_TEXTE = {
+  perime: 'brouillon périmé par la décision modifiée, fournir un texte adapté ou confirmé',
+  rejete: 'brouillon rejeté par les contrôles, fournir un autre texte',
+  sans_objet: 'aucun brouillon rédigé pour cette action, fournir un texte',
+} as const;
+
+/** Contrôle le texte à approuver pour la décision finale, sans rien écrire ni corriger. */
+export function controlerReponse(
+  { entree, texte }: BrouillonSoumis,
+  initiale: Decision,
+  finale: Decision,
+  ticket: Ticket,
+  faits: FaitsEnrichis,
+  referentiel: Referentiel,
+): ReponseControlee {
+  const refuser = (message: string): never => {
+    throw new ErreurValidation(`${ticket.id} : ${message}`);
+  };
+  const etat = constaterEtat(entree, estPerime(initiale, finale));
+  const identite = { brouillon_execution_id: entree.execution_id, etat_brouillon: etat };
+
+  const dossier = filtrer(faits, finale, ticket);
+  const trame = redigerTrame(dossier);
+  if (trame === null) {
+    if (texte) refuser('aucune réponse attendue pour un classement sans suite');
+    return { reponse: identite, email: null, avertissements: [] };
+  }
+
+  const duModele = entree.statut === 'accepte' ? enLf(entree.brouillon.corps) : null;
+  if (!texte && etat !== 'valide') refuser(SANS_TEXTE[etat]);
+  if (texte?.origine === 'modele' && duModele === null) refuser('aucun texte du modèle à reprendre');
+  const corps = texte ? enLf(texte.corps) : duModele!;
+
+  // L'origine déclarée cède devant une identité constatée.
+  const intact = corps === duModele;
+  const origine = intact ? 'modele' : corps === trame ? 'trame' : texte!.origine;
+  if (intact && etat === 'perime' && texte?.confirme !== true) {
+    refuser('brouillon périmé repris à l’identique, confirmation explicite attendue');
+  }
+
+  // Un texte resté tel que le modèle l'a écrit garde les contrôles stricts, même confirmé par l'humain.
+  const { erreurs, avertissements } = controlerBrouillon(corps, {
+    origine: intact ? 'modele' : 'humain',
+    dossier,
+    ticket,
+    referentiel,
+  });
+  if (erreurs.length > 0) throw new ErreurControle(ticket.id, erreurs.map(decrireConstat));
+
+  let email: Brouillon;
+  try {
+    email = assembler(ticket, faits.client, corps);
+  } catch (cause) {
+    if (cause instanceof z.ZodError) throw new ErreurControle(ticket.id, decrireErreurs(cause));
+    throw cause;
+  }
+  return {
+    reponse: { ...identite, origine, brouillon_modifie: corps !== (origine === 'modele' ? duModele : trame) },
+    email,
+    avertissements,
+  };
+}
+
+/** Champs de revue à journaliser ; le statut imposé par le code prime sur toute déclaration. */
+function qualifier(casId: string, choix: Validation['statut'], reponse: Reponse, revue: Revue | undefined) {
+  if (!revue) return {};
+  const cause = revue.cause_rejet === undefined ? {} : { cause_rejet: revue.cause_rejet };
+  const admises = qualificationsAdmises(choix, reponse);
+  if (admises.length === 0) {
+    if (revue.qualification !== undefined || revue.eliminatoires.length > 0) {
+      throw new ErreurValidation(`${casId} : aucun brouillon attendu, donc aucune qualification`);
+    }
+    return cause;
+  }
+  const qualification = revue.qualification ?? (admises.length === 1 ? admises[0] : undefined);
+  if (!qualification) throw new ErreurValidation(`${casId} : qualification attendue (${admises.join(' ou ')})`);
+  return { qualification_revue: qualification, eliminatoires: [...revue.eliminatoires], ...cause };
+}
+
+/** Vérifie la ligne de journal avant toute écriture, pour un refus lisible. */
+function verifierValidation(casId: string, validation: unknown): Validation {
+  const lecture = ValidationSchema.safeParse(validation);
+  if (!lecture.success) throw new ErreurControle(casId, decrireErreurs(lecture.error));
+  return lecture.data;
+}
+
 /** Applique la décision humaine simulée. Seul point d'écriture vers `emails/` et `logistique/`. */
 export function appliquerValidation(
   choix: Validation['statut'],
   ticket: Ticket,
   referentiel: Referentiel,
   outputDir: string,
-  { motif, modifications, validateur }: OptionsValidation = {},
+  { motif, modifications, validateur, brouillon, revue }: OptionsValidation = {},
 ): Resultat {
   if (choix === 'APPROVED' && motif !== undefined) {
     throw new ErreurValidation(`${ticket.id} : motif réservé à un refus`);
@@ -187,7 +346,13 @@ export function appliquerValidation(
   if (choix === 'REJECTED' && modifications !== undefined) {
     throw new ErreurValidation(`${ticket.id} : modifications réservées à une approbation`);
   }
-  const { execution_id, decision: initiale, mode } = trouverEntreeEnAttente(outputDir, ticket.id);
+  if (choix === 'REJECTED' && brouillon?.texte !== undefined) {
+    throw new ErreurValidation(`${ticket.id} : texte réservé à une approbation`);
+  }
+  if (revue && !brouillon) throw new ErreurValidation(`${ticket.id} : revue sans brouillon`);
+  const enAttente = trouverEntreeEnAttente(outputDir, ticket.id);
+  const { execution_id, decision: initiale, mode } = enAttente;
+  if (brouillon) verifierAppariement(brouillon.entree, enAttente);
   // Heure réelle de l'événement : n'intervient dans aucun calcul de délai.
   const commun = { horodatage: new Date().toISOString(), cas_id: ticket.id, execution_id };
   const signature = validateur === undefined ? {} : { validateur };
@@ -195,20 +360,36 @@ export function appliquerValidation(
   if (choix === 'REJECTED') {
     const motifLu = MotifRefusSchema.optional().safeParse(motif);
     if (!motifLu.success) throw new ErreurControle(ticket.id, decrireErreurs(motifLu.error));
-    const validation: Validation = {
+    const refus: Validation = {
       statut: choix,
       ...commun,
       ...signature,
       ...(motifLu.data === undefined ? {} : { motif: motifLu.data }),
     };
+    let validation: Validation = refus;
+    if (brouillon) {
+      const { entree } = brouillon;
+      const reponse: Reponse = {
+        brouillon_execution_id: entree.execution_id,
+        etat_brouillon: constaterEtat(entree, false),
+      };
+      validation = verifierValidation(ticket.id, {
+        ...refus,
+        reponse,
+        ...qualifier(ticket.id, choix, reponse, revue),
+      });
+    }
     journaliserValidation(outputDir, validation);
-    return { validation, fichiers: [] };
+    return { validation, fichiers: [], avertissements: [] };
   }
 
   // Le journal est un fichier modifiable : la décision est de nouveau confrontée aux faits.
   const faits = enrichir(ticket, referentiel);
   const { decision, modifiee, erreurs } = controlerModification(initiale, modifications ?? {}, ticket, faits);
   if (decision === null || erreurs.length > 0) throw new ErreurControle(ticket.id, erreurs);
+
+  const controle = brouillon && controlerReponse(brouillon, initiale, decision, ticket, faits, referentiel);
+  const email = controle?.email;
 
   const entete = { statut: choix, ...commun, mode };
   const nom = `${ticket.id}.json`;
@@ -217,9 +398,9 @@ export function appliquerValidation(
       relatif: `emails/${nom}`,
       fiche: {
         ...entete,
-        destinataire: ticket.expediteur,
-        objet: `Re: ${ticket.objet}`,
-        // Pas de texte rédigé en v1 (docs/plan-v1.md § 2).
+        ...(email
+          ? { destinataire: email.destinataire, objet: email.objet, corps: email.texte_complet }
+          : { destinataire: ticket.expediteur, objet: `Re: ${ticket.objet}` }),
         decision,
       },
     },
@@ -231,6 +412,21 @@ export function appliquerValidation(
     });
   }
 
+  const accord: Validation = {
+    statut: choix,
+    ...commun,
+    ...signature,
+    fichiers: sorties.map((s) => s.relatif),
+    ...(modifiee ? { decision_modifiee: decision } : {}),
+  };
+  const validation = controle
+    ? verifierValidation(ticket.id, {
+        ...accord,
+        reponse: controle.reponse,
+        ...qualifier(ticket.id, choix, controle.reponse, revue),
+      })
+    : accord;
+
   const cibles = sorties.map(({ relatif, fiche }) => ({ chemin: path.join(outputDir, relatif), fiche }));
   for (const { chemin } of cibles) {
     if (existsSync(chemin)) throw new ErreurValidation(`${chemin} : existe déjà, écrasement refusé`);
@@ -238,16 +434,9 @@ export function appliquerValidation(
   }
 
   // L'approbation est tracée avant toute écriture : aucun fichier ne peut exister sans elle.
-  const validation: Validation = {
-    statut: choix,
-    ...commun,
-    ...signature,
-    fichiers: sorties.map((s) => s.relatif),
-    ...(modifiee ? { decision_modifiee: decision } : {}),
-  };
   journaliserValidation(outputDir, validation);
   for (const { chemin, fiche } of cibles) {
     writeFileSync(chemin, `${JSON.stringify(fiche, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' });
   }
-  return { validation, fichiers: cibles.map((c) => c.chemin) };
+  return { validation, fichiers: cibles.map((c) => c.chemin), avertissements: controle?.avertissements ?? [] };
 }
