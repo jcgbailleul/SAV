@@ -1,7 +1,7 @@
 # Plan d’implémentation — brouillons d’e-mails encadrés
 
 > **Plan validé le 1er janvier 2027**, après l’interface locale de validation (D1 à D5).
-> **Statut :** B1 livrée le 1er janvier 2027, B2 à B5 à faire.
+> **Statut :** B1 livrée le 1er janvier 2027, B2 implémentée le 2 janvier 2027, B3 à B5 à faire.
 > **Objectif :** faire rédiger une réponse client à partir des faits vérifiés et de la décision déjà contrôlée, toujours bloquée derrière l’approbation humaine, puis mesurer le **taux validé sans correction** selon [`grille-brouillons.md`](grille-brouillons.md).
 
 ---
@@ -63,7 +63,7 @@ Un test échoue si un segment du catalogue n’est pas classé, ou si un segment
 
 `{ corps, points_a_verifier[] }`. Les points à vérifier s’adressent à l’humain et ne figurent jamais dans la réponse.
 
-**Le code pose le reste :** destinataire (expéditeur du ticket), objet (`Re: …`), salutation et signature. La salutation est `Bonjour Prénom Nom,` si le client est identifié, sinon `Bonjour,`.
+**Le code pose le reste :** destinataire (expéditeur du ticket), objet (`Re: …`), salutation et signature. Le préfixe `Re:` n’est pas doublé, et tout retour à la ligne dans le destinataire ou l’objet est refusé. La salutation est `Bonjour Prénom Nom,` si le client est identifié, sinon `Bonjour,`.
 
 ---
 
@@ -73,7 +73,7 @@ Une erreur bloque ; un avertissement s’affiche sans bloquer.
 
 | Contrôle | Texte du modèle | Texte modifié par l’humain |
 | :--- | :---: | :---: |
-| **Format :** sortie conforme au schéma, 80 à 2 000 caractères, ni HTML, ni Markdown, ni champ à trous | Erreur | Erreur |
+| **Format :** sortie conforme au schéma, 80 à 2 000 caractères, ni HTML, ni Markdown (listes `- ` admises), ni champ à trous | Erreur | Erreur |
 | **Salutation ou signature en double** dans `corps` | Erreur | Erreur |
 | **Contact :** e-mail, URL ou téléphone | Erreur | Avertissement |
 | **Autre client :** nom complet, « M./Mme + nom », e-mail, adresse, commande, facture ou dossier | Erreur | Erreur |
@@ -84,7 +84,8 @@ Une erreur bloque ; un avertissement s’affiche sans bloquer.
 | **Cohérence avec l’action** | Erreur | Avertissement |
 | **Forme à relire :** mot « stock », longueur inhabituelle, question peut-être sans réponse | Avertissement | Avertissement |
 
-- **Identifiant cité par le client mais non retrouvé** (référence inconnue, commande introuvable) : autorisé seulement dans une `DEMANDE_PRECISIONS`, pour le signaler. S’il appartient à un autre client, rien ne doit révéler qu’il existe.
+- **Identifiant cité par le client mais non retrouvé** (référence inconnue, commande introuvable) : autorisé quelle que soit l’action si le texte le dit introuvable ou à vérifier, dans la même phrase ou une phrase voisine. Il est bloqué s’il est présenté comme retrouvé. Sans signalement : avertissement pour une `DEMANDE_PRECISIONS`, erreur sinon. S’il appartient à un autre client, rien ne doit révéler qu’il existe.
+- **Messages d’erreur :** ils repartent vers le modèle. Ils restent donc neutres et ne disent jamais qu’une valeur existe chez un autre client.
 - **Nom de famille seul d’un autre client :** non bloquant, car plusieurs sont des mots ou des prénoms courants.
 
 ### Salutation et signature en double
@@ -109,7 +110,7 @@ Si `suggestion_logistique = false`, annoncer une expédition est bloquant, sauf 
 
 ### Prévention des faux blocages
 
-**Extraits internes.** Une suite de 5 mots de `notes_sav` ou `resolution` ne bloque que si elle est absente des textes autorisés : dossier filtré, segments publiables, constantes de politique, réponses types et ticket du client. « Prise en charge sous garantie » ou un nom de produit ne bloquent donc pas. Pour ce contrôle, le ticket sert seulement de comparaison : il n’autorise aucun identifiant ni montant nouveau.
+**Extraits internes.** Une suite de 5 mots de `notes_sav` ou `resolution` ne bloque que si elle est absente des textes autorisés : dossier filtré, segments publiables, constantes de politique, réponses types et ticket du client. « Prise en charge sous garantie » ou un nom de produit ne bloquent donc pas. Une courte liste d’expressions sensibles (« carte d’alimentation », « oubli interne », etc.) complète cette règle, sauf si le client les emploie. La règle des 8 mots du prompt exempte aussi les formules autorisées. Pour ce contrôle, le ticket sert seulement de comparaison : il n’autorise aucun identifiant ni montant nouveau.
 
 **Négation.** Les interdits sont cherchés proposition par proposition. Une proposition niée (`ne … pas`, `ne … plus`, `aucun`, `sans`, `ni`, `impossible de`) ne déclenche pas l’interdit. Phrases à tester en B2, au minimum :
 
@@ -128,7 +129,8 @@ Si `suggestion_logistique = false`, annoncer une expédition est bloquant, sauf 
 | Montant | `89 €`, `89,00 €`, `89.00 EUR`, `89 euros` |
 | Durée | `24 mois` = `2 ans` = `deux ans` ; `14 jours` = `quatorze jours` |
 
-- **Constantes de politique :** 14 jours et 24 mois sont toujours ancrés. « 5 jours ouvrés » n’est admis comme délai annoncé que pour une `PROCEDURE_RETRACTATION`, après réception conforme du retour.
+- **Constantes de politique :** 14 jours et 24 mois sont toujours ancrés. « 5 jours ouvrés » n’est admis comme délai annoncé que pour une `PROCEDURE_RETRACTATION`, après réception conforme du retour. Ailleurs, une durée citée par le client peut être rappelée, jamais promise à nouveau.
+- **Date d’expédition d’un remplacement :** elle ne figure que dans `resolution` et n’est pas transmise. Un brouillon qui la cite est bloqué.
 - **Dates citées par le client :** admises, car le brouillon peut devoir y répondre.
 
 **Limite assumée :** ces règles ne comprennent pas le sens d’une phrase. Une formulation inattendue peut passer ou être bloquée à tort, d’où la revue humaine et la réponse type de secours.
@@ -192,7 +194,7 @@ Chaque sous-étape s’arrête pour validation, avec un seul commit. `npm run ty
 | Étape | Contenu | Fait quand | Statut |
 | :---: | :--- | :--- | :---: |
 | **B1** | Ce plan, la grille, `CLAUDE.md`, `.gitignore`, protections de `.claude/` et `tests/guard.test.ts` | La grille est protégée en écriture et le test le prouve | Livré |
-| **B2** | `src/redaction/{dossier,trame,controler}.ts`, `src/schemas/brouillon.ts` et tests | Les réponses types des 29 cas passent les contrôles ; chaque contrôle a un exemple bloqué et un exemple légitime accepté | À faire |
+| **B2** | `src/redaction/{dossier,trame,controler}.ts`, `src/schemas/brouillon.ts` et tests | Les réponses types des 29 cas passent les contrôles ; chaque contrôle a un exemple bloqué et un exemple légitime accepté | Livré |
 | **B3** | `src/redaction/{prompt,mock,rediger}.ts`, `prompts/brouillon-v1.md`, `src/agent/journal.ts`, `src/cli/rediger.ts`, `package.json` et tests | Le lot mock complet coûte 0 € ; le prompt est réglé en live sur les 6 cas guidés, puis protégé en écriture | À faire |
 | **B4a** | `src/schemas/journal.ts`, `src/validation/dispatchSimule.ts`, `src/cli/decider.ts` et tests | Les tests existants passent sans changement ; un brouillon périmé est refusé | À faire |
 | **B4b** | `src/demo/{etat,serveur}.ts`, `src/demo/public/`, `src/cli/revue.ts`, `package.json` et tests | `cas-11` reclassé est vérifié dans le navigateur ; l’interface n’atteint toujours pas `src/llm/` | À faire |
